@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFT Compact | Sistem Girişi</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/Css/login.css">
+</head>
+<body>
+
+<div class="left-panel">
+    <div class="motto-area">
+        <h1>Akıllı Test<br>Otomasyonu</h1>
+        <p>AFT Compact ile projelerinizi kod yazmadan (codeless) test edin. Selenium altyapısı ile web senaryolarınızı yönetin, kurumsal kaliteyi hızlandırın.</p>
+    </div>
+</div>
+
+<div class="right-panel">
+    <div class="form-wrapper">
+        <h2>Giriş Yap</h2>
+        <p>Platforma erişmek için bilgilerinizi giriniz.</p>
+
+        <form id="loginForm" >
+            <div class="input-group">
+                <label for="username">Kurumsal E-posta</label>
+                <input type="email" id="username" name="username" required>
+            </div>
+            <div class="input-group">
+                <label for="password">Şifre</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+
+            <div id="loginMesaj" style="display: none; padding: 10px; margin-bottom: 15px; border-radius: 5px; font-weight: bold; text-align: center;"></div>
+
+            <button type="submit" class="login-btn">Sisteme Giriş Yap</button>
+        </form>
+
+        <div class="register-link">
+            <span>Hesabınız yok mu?</span><a href="/register">Kayıt Olun</a>
+        </div>
+    </div>
+</div>
+
+<script src="/Js/login.js"></script>
+
+</body>
+</html>

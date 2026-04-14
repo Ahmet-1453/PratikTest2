@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFT Compact | Senaryo Tasarımı</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/Css/dashboard.css">
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+<div id="navbar-container"></div>
+
+<div class="main-content" id="main-content">
+    <div class="content-area">
+        <div class="profile-section" style="max-width: 100%;">
+            <h3>Yeni Test Senaryosu Oluştur</h3>
+
+            <div class="input-group">
+                <label>Senaryo Adı</label>
+                <input type="text" id="scenarioName" placeholder="Örn: Başarılı Login Testi">
+            </div>
+
+            <hr style="margin: 20px 0; border: 0; border-top: 1px solid #ddd;">
+
+            <h4>Test Adımları</h4>
+            <table style="width: 100%; text-align: left; margin-bottom: 15px; border-collapse: collapse;">
+                <thead>
+                <tr style="background-color: #f4f4f4; border-bottom: 2px solid #ddd;">
+                    <th style="padding: 10px;">Aksiyon Tipi</th>
+                    <th style="padding: 10px;">Hedef (Element ID/XPath)</th>
+                    <th style="padding: 10px;">Değer (Girilecek Metin)</th>
+                    <th style="padding: 10px;">İşlem</th>
+                </tr>
+                </thead>
+                <tbody id="stepsTableBody">
+                </tbody>
+            </table>
+
+            <button id="addStepBtn" style="background-color: #28a745; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; margin-bottom: 20px;">+ Yeni Adım Ekle</button>
+
+            <div id="feedbackBox" style="display: none;"></div>
+
+            <button id="saveScenarioBtn" class="update-btn" style="width: 100%;">Senaryoyu Kaydet</button>
+
+            <hr style="margin: 30px 0; border: 0; border-top: 2px dashed #ddd;">
+            <h3>Kayıtlı Senaryolar</h3>
+            <table style="width: 100%; text-align: left; border-collapse: collapse; margin-top: 15px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <thead>
+                <tr style="background-color: #f8f9fa; border-bottom: 2px solid #ddd;">
+                    <th style="padding: 12px; border-radius: 5px 0 0 0;">ID</th>
+                    <th style="padding: 12px;">Senaryo Adı</th>
+                    <th style="padding: 12px;">Adım Sayısı</th>
+                    <th style="padding: 12px; border-radius: 0 5px 0 0;">Durum</th>
+                </tr>
+                </thead>
+                <tbody id="savedScenariosTableBody">
+                </tbody>
+            </table>
+
+        </div>
+    </div>
+</div>
+
+<script src="/Js/navbar.js"></script>
+<script src="/Js/sidebar.js"></script>
+<script src="/Js/scenario.js"></script>
+<script src="/Js/app.js"></script>
+
+</body>
+</html>

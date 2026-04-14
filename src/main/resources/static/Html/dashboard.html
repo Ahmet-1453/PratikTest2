@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFT Compact | Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/Css/dashboard.css">
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+<div id="navbar-container"></div>
+
+<div class="main-content" id="main-content">
+    <div class="content-area">
+
+        <div style="display: flex; gap: 20px; margin-bottom: 30px;">
+            <div style="flex: 1; background: white; padding: 20px; border-radius: 8px; border-left: 5px solid #f39c12; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <div style="font-size: 12px; color: #777; font-weight: bold; margin-bottom: 10px;">TOPLAM SENARYO</div>
+                <div id="stat-total-scenarios" style="font-size: 32px; font-weight: bold; color: #333;">...</div>
+            </div>
+            <div style="flex: 1; background: white; padding: 20px; border-radius: 8px; border-left: 5px solid #28a745; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <div style="font-size: 12px; color: #777; font-weight: bold; margin-bottom: 10px;">BAŞARILI KOŞUM</div>
+                <div id="stat-success-runs" style="font-size: 32px; font-weight: bold; color: #333;">...</div>
+            </div>
+            <div style="flex: 1; background: white; padding: 20px; border-radius: 8px; border-left: 5px solid #dc3545; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <div style="font-size: 12px; color: #777; font-weight: bold; margin-bottom: 10px;">BAŞARISIZ KOŞUM</div>
+                <div id="stat-failed-runs" style="font-size: 32px; font-weight: bold; color: #333;">...</div>
+            </div>
+        </div>
+
+        <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+            <h3 style="color: #333; margin-bottom: 15px; font-size: 18px;">En Son Eklenen 5 Senaryo</h3>
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                <tr style="background-color: #f8f9fa; text-align: left;">
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; color: #555;">ID</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; color: #555;">Senaryo Adı</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; color: #555;">Adım Sayısı</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; color: #555;">Durum</th>
+                </tr>
+                </thead>
+                <tbody id="recentScenariosTable">
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<script src="/Js/navbar.js"></script>
+<script src="/Js/sidebar.js"></script>
+<script src="/Js/dashboard.js"></script>
+<script src="/Js/app.js"></script>
+
+</body>
+</html>

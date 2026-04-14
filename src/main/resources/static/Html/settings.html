@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFT Compact | Kullanıcı Ayarları</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/Css/dashboard.css">
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+<div id="navbar-container"></div>
+
+<div class="main-content" id="main-content">
+    <div class="content-area">
+        <div class="profile-section">
+            <h3>Profil Ayarları</h3>
+
+            <div class="input-group">
+                <label>Kurumsal E-posta (Sistem Kimliği)</label>
+                <input type="email" id="profileEmail" readonly>
+            </div>
+
+            <div class="input-group">
+                <label>Yeni Şifre Belirle</label>
+                <input type="password" id="newPassword" placeholder="Değiştirmek istemiyorsanız boş bırakın">
+            </div>
+
+            <div id="feedbackBox" style="display: none;"></div>
+
+            <button class="update-btn">Bilgileri Güncelle</button>
+        </div>
+    </div>
+</div>
+
+<script src="/Js/navbar.js"></script>
+<script src="/Js/sidebar.js"></script>
+<script src="/Js/settings.js"></script>
+<script src="/Js/app.js"></script>
+
+</body>
+</html>

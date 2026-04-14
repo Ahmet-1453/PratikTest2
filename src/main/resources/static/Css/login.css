@@ -1,0 +1,101 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Inter', sans-serif;
+}
+body {
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+}
+.left-panel {
+    flex: 0.4;
+    background: linear-gradient(145deg, #1c2128 0%, #0d1117 100%);
+    color: white;
+    display: flex;
+    align-items: center;
+    padding: 50px;
+}
+.motto-area h1 {
+    font-size: 2.8rem;
+    margin-bottom: 20px;
+    line-height: 1.2;
+}
+.motto-area p {
+    font-size: 1.1rem;
+    color: #9ca3af;
+    line-height: 1.6;
+}
+.right-panel {
+    flex: 0.6;
+    background-color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.form-wrapper {
+    width: 100%;
+    max-width: 400px;
+    padding: 20px;
+}
+.form-wrapper h2 {
+    font-size: 2.2rem;
+    color: #1f2937;
+    margin-bottom: 5px;
+}
+.form-wrapper p {
+    color: #6b7280;
+    margin-bottom: 35px;
+}
+.input-group {
+    margin-bottom: 20px;
+}
+.input-group label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 8px;
+    font-size: 0.95rem;
+    color: #374151;
+}
+.input-group input {
+    width: 100%;
+    padding: 15px;
+    background-color: #f9fafb;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.3s;
+}
+.input-group input:focus {
+    border-color: #FF8C00;
+}
+.login-btn {
+    width: 100%;
+    padding: 15px;
+    background-color: #FF8C00;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: bold;
+    cursor: pointer;
+    margin-top: 10px;
+    transition: background-color 0.3s;
+}
+.login-btn:hover {
+    background-color: #e67e00;
+}
+.register-link {
+    text-align: center;
+    margin-top: 25px;
+    font-size: 0.95rem;
+    color: #6b7280;
+}
+.register-link a {
+    color: #FF8C00;
+    text-decoration: none;
+    font-weight: bold;
+    margin-left: 5px;
+}
