@@ -3,6 +3,379 @@ window.onload = () => {
     if (!token) window.location.href = "/Html/login.html";
 };
 
+// --- ARAYÜZ (UI) ANİMASYON VE ÇEKMECE KONTROLLERİ ---
+
+// 1. Elemanları HTML'den yakalıyoruz
+const viewTableBtn = document.getElementById("viewTableBtn");
+const viewCanvasBtn = document.getElementById("viewCanvasBtn");
+const toggleHighlight = document.getElementById("toggleHighlight");
+const tableViewArea = document.getElementById("tableViewArea");
+const canvasViewArea = document.getElementById("canvasViewArea");
+
+const canvasPalette = document.getElementById("canvasPalette");
+const closePaletteBtn = document.getElementById("closePaletteBtn");
+const openPaletteBtn = document.getElementById("openPaletteBtn");
+
+// 2. Işıklı (Raylı) Geçiş Mantığı
+if (viewTableBtn && viewCanvasBtn) {
+    viewTableBtn.addEventListener("click", () => {
+        // Işığı Tablo butonunun altına (sola) kaydır
+        toggleHighlight.style.transform = "translateX(0px)";
+        toggleHighlight.style.width = "165px";
+
+        // Yazı renklerini değiştir
+        viewTableBtn.style.color = "#333";
+        viewCanvasBtn.style.color = "#777";
+
+        // Tabloyu göster, Diyagramı gizle
+        tableViewArea.style.display = "block";
+        canvasViewArea.style.display = "none";
+    });
+
+    viewCanvasBtn.addEventListener("click", () => {
+        // Işığı Diyagram butonunun altına (sağa) kaydır
+        // (165px Tablo butonunun genişliği)
+        toggleHighlight.style.transform = "translateX(165px)";
+        toggleHighlight.style.width = "175px";
+
+        // Yazı renklerini değiştir
+        viewCanvasBtn.style.color = "#333";
+        viewTableBtn.style.color = "#777";
+
+        // Diyagramı göster, Tabloyu gizle
+        tableViewArea.style.display = "none";
+        canvasViewArea.style.display = "block";
+    });
+}
+
+// 3. Çekmeceyi Açıp Kapatma Mantığı
+if (closePaletteBtn && openPaletteBtn) {
+    closePaletteBtn.addEventListener("click", () => {
+        // Paleti CSS ile ekranın soluna (görünmez alana) şutla
+        canvasPalette.style.transform = "translateX(-100%)";
+
+        // Yarım saniye sonra küçük "Araçları Aç" butonunu göster
+        setTimeout(() => {
+            openPaletteBtn.style.display = "block";
+        }, 300);
+    });
+
+    openPaletteBtn.addEventListener("click", () => {
+        // Küçük butonu gizle
+        openPaletteBtn.style.display = "none";
+
+        // Paleti eski yerine (sıfır noktasına) geri çağır
+        canvasPalette.style.transform = "translateX(0)";
+    });
+}
+
+// --- 4. SÜRÜKLE-BIRAK (DRAG & DROP) VE ÇİZGİ MOTORU ---
+
+// Nodeları (vagonları) ve sırasını hafızada tutacağımız dizi
+let canvasNodes = [];
+let connections = [];
+let isDraggingNode = false;
+let currentDraggedNode = null;
+let offsetX, offsetY;
+
+let scale = 1;
+let panX = 0; let panY = 0;
+let isPanning = false;
+let startPanX, startPanY;
+
+const canvasInner = document.getElementById("canvasInner");
+const canvasGrid = document.getElementById("canvasGrid");
+const canvasContainer = document.getElementById("canvasNodesContainer");
+const svgLines = document.getElementById("canvasLines");
+const canvasArea = document.getElementById("canvasViewArea");
+const paletteArea = document.getElementById("canvasPalette");
+const fullScreenBtn = document.getElementById("fullScreenBtn");
+
+// Tam Ekran Mantığı
+if (fullScreenBtn) {
+    fullScreenBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+            canvasArea.requestFullscreen().catch(err => {
+                showModernToast("Tam ekran desteklenmiyor", "error");
+            });
+            fullScreenBtn.innerText = "Kapat";
+        } else {
+            document.exitFullscreen();
+            fullScreenBtn.innerText = "🔲 Tam Ekran";
+        }
+    });
+}
+
+// Zoom yakınlaştırma ve uzaklaştırma
+canvasArea.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const zoomAmount = e.deltaY > 0 ? 0.9 : 1.1;
+    scale *= zoomAmount;
+    scale = Math.max(0.5, Math.min(scale, 2)); // 0.5x ile 2x arasında sınırla
+    updateCanvasTransform();
+});
+
+// Pan (Ekranda sürükleyerek gezinme)
+canvasArea.addEventListener("mousedown", (e) => {
+    if (e.target === canvasArea || e.target === canvasGrid || e.button === 1) {
+        isPanning = true;
+        startPanX = e.clientX - panX;
+        startPanY = e.clientY - panY;
+        canvasArea.style.cursor = "grabbing";
+    }
+});
+
+window.addEventListener("mousemove", (e) => {
+   if (isPanning) {
+       panX = e.clientX - startPanX;
+       panY = e.clientY - startPanY;
+       updateCanvasTransform();
+   }
+});
+
+window.addEventListener("mouseup", () => {
+   isPanning = false;
+   canvasArea.style.cursor = "default";
+});
+
+function updateCanvasTransform() {
+    canvasInner.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+    canvasGrid.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+}
+
+// 4.1 Paletten Malzemeyi Tutunca (Drag Start)
+document.querySelectorAll(".palette-item").forEach(item => {
+    item.addEventListener("dragstart", (e) => {
+        // Hangi malzemeyi tuttuğumuzu aklımızda tutuyoruz
+        e.dataTransfer.setData("actionType", item.getAttribute("data-action"));
+        e.dataTransfer.setData("actionName", item.innerText);
+    });
+});
+
+// 4.2 Canvas Üzerinde Gezinirken Drop'a İzin Ver
+canvasArea.addEventListener("dragover", (e) => {
+    e.preventDefault();
+});
+
+// 4.3 Malzemeyi Canvasa Bırakırken (Drop)
+canvasArea.addEventListener("drop", (e) => {
+    e.preventDefault();
+    const type = e.dataTransfer.getData("actionType");
+    const name = e.dataTransfer.getData("actionName");
+
+    // Çekmece açıkken yanlışlıkla çekmecenin altına bırakılmasını engelle (Görsel hata olmasın)
+    if(paletteArea.style.transform !== "translateX(-100%)" && e.clientX < canvasArea.getBoundingClientRect().left + 280) {
+        return;
+    }
+
+    if(type && name) {
+        // Fare neredeyse vagonu tam oraya indir
+        const rect = canvasArea.getBoundingClientRect();
+        createCanvasNode(type, name, (e.clientX - rect.left - panX) / scale, (e.clientY - rect.top - panY) / scale);
+    }
+});
+
+// 4.4 Yeni Vagon (Node) Oluşturma Fabrikası
+function createCanvasNode(type, name, x, y) {
+    const nodeId = "node_" + Date.now();
+    const node = document.createElement("div");
+    node.id = nodeId;
+    node.className = "canvas-node";
+
+    // Kutunun şık tasarımı
+    node.style.cssText = `
+        position: absolute; left: ${x}px; top: ${y}px; width: 230px; 
+        background: white; border: 2px solid #333; border-radius: 8px; 
+        box-shadow: 0 4px 10px rgba(0,0,0,0.15); user-select: none; z-index: 10;
+    `;
+
+    // 💡 İŞTE İSTEDİĞİN ÖZEL DİNAMİK İÇERİK!
+    let inputsHTML = '';
+    if (type === 'wait') {
+        inputsHTML = `<input type="number" placeholder="Beklenecek Saniye (Örn: 3)" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; outline: none;">`;
+    } else if (['click', 'hover', 'verifyElement', 'enter'].includes(type)) {
+        inputsHTML = `<input type="text" placeholder="Hedef Element (ID/XPath)" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; outline: none;">`;
+    } else if (type === 'goto') {
+        inputsHTML = `<input type="text" placeholder="Gidilecek URL (https://...)" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; outline: none;">`;
+    } else if (type === 'refresh') {
+        inputsHTML = `<div style="font-size: 12px; color: #666; text-align: center; padding: 4px;">Hedef/Değer Gerekmez</div>`;
+    } else {
+        inputsHTML = `
+            <input type="text" placeholder="Hedef (ID/XPath)" style="width: 100%; margin-bottom: 8px; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; outline: none;">
+            <input type="text" placeholder="Girilecek Değer" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 3px; font-size: 12px; outline: none;">
+        `;
+    }
+
+    node.innerHTML = `
+        <div class="node-port port-in" data-node="${nodeId}" title="Buraya bağla"></div>
+        <div class="node-port port-out" data-node="${nodeId}" title="Buradan çek"></div>
+        
+        <div style="background: #333; color: white; padding: 8px 12px; border-radius: 5px 5px 0 0; font-weight: bold; display: flex; justify-content: space-between; font-size: 13px; cursor: grab;" class="node-header">
+            <span>${name.split(' (')[0]}</span>
+            <span style="color: #ff4d4d; cursor: pointer;" onclick="deleteCanvasNode('${nodeId}')">✖</span>
+        </div>
+        <div style="padding: 10px;">
+            ${inputsHTML}
+        </div>
+    `;
+
+    // Vagonu Sürükleme Mantığı (Sadece siyah başlıktan tutarak sürüklenir)
+    const header = node.querySelector('.node-header');
+    header.addEventListener("mousedown", (e) => {
+        if(e.target.tagName === "SPAN" && e.target.innerText === "✖") return; // Kapatmaya basıldıysa iptal
+        isDraggingNode = true;
+        currentDraggedNode = node;
+        offsetX = (e.clientX - node.getBoundingClientRect().left) / scale
+        offsetY = (e.clientY - node.getBoundingClientRect().top) / scale;
+        header.style.cursor = "grabbing";
+    });
+
+    canvasContainer.appendChild(node);
+
+    // Hafızaya kaydet
+    canvasNodes.push({ id: nodeId, type: type, element: node });
+
+    // Yeni vagon geldi, çizgileri yeniden çek!
+    setupPorts(nodeId);
+}
+
+// 4.5 Vagonu Ekran İçinde Kaydırma
+document.addEventListener("mousemove", (e) => {
+    if (!isDraggingNode || !currentDraggedNode) return;
+    const rect = canvasArea.getBoundingClientRect();
+
+    let newX = (e.clientX - rect.left) / scale - offsetX;
+    let newY = (e.clientY - rect.top) / scale - offsetY;
+
+    currentDraggedNode.style.left = `${newX}px`;
+    currentDraggedNode.style.top = `${newY}px`;
+
+
+    drawConnections();
+});
+
+document.addEventListener("mouseup", () => {
+    if (currentDraggedNode) currentDraggedNode.querySelector('.node-header').style.cursor = "grab";
+    isDraggingNode = false;
+    currentDraggedNode = null;
+})
+
+let isConnecting = false;
+let startNodeId = null;
+let tempLine = document.createElementNS("http://www.w3.org/2000/svg", "path");
+tempLine.setAttribute("fill", "none");
+tempLine.setAttribute("stroke", "#adb5bd");
+tempLine.setAttribute("stroke-width", "3");
+tempLine.setAttribute("stroke-dasharray", "4,4");
+
+function setupPorts(nodeId) {
+    const node = document.getElementById(nodeId);
+    const outPort = node.querySelector(".port-out");
+    const inPort = node.querySelector(".port-in");
+
+    //Sağ prizden(Çıkış) kablo çekmeye başla
+    outPort.addEventListener("mousedown", (e) => {
+        e.stopPropagation();
+        isConnecting = true;
+        startNodeId = nodeId;
+        svgLines.appendChild(tempLine);
+    });
+
+    //Sol prize gelince kabloyu oraya bağla
+    inPort.addEventListener("mouseup", (e) => {
+        e.stopPropagation();
+        if (isConnecting && startNodeId && startNodeId !== nodeId) {
+        // Bağlantıyı kaydet
+            const exists = connections.some(c => c.from === startNodeId && c.to === nodeId);
+            if (!exists) {
+                connections.push({ from: startNodeId, to: nodeId });
+                drawConnections();
+            }
+        }
+    })
+}
+
+// Kablo çekerken farenin ucunda çizgi çıksın
+document.addEventListener('mousemove', (e) => {
+    if (isConnecting && startNodeId) {
+        const startNode = document.getElementById(startNodeId)
+        if (!startNode) return;
+
+        const parentRect = canvasInner.getBoundingClientRect();
+        const startRect = startNode.getBoundingClientRect();
+
+        // Prizin ortasını bul
+        const x1 = (startRect.right - parentRect.left) / scale;
+        const y1 = (startRect.top - parentRect.top + startRect.height / 2) / scale;
+        const x2 = (e.clientX - parentRect.left) / scale;
+        const y2 = (e.clientY - parentRect.top) / scale;
+
+        const cp1x = x1 + Math.max((x2 - x1) / 2, 50);
+        tempLine.setAttribute("d", `M ${x1} ${y1} C ${cp1x} ${y1}, ${cp1x} ${y2}, ${x2} ${y2}`);
+    }
+});
+
+// Fareyi boşluğa bırakırsak kablo çekme iptal olsun
+document.addEventListener("mouseup", () => {
+    if (isConnecting) {
+        isConnecting = false;
+        startNodeId = null;
+        if (tempLine.parentNode) tempLine.parentNode.removeChild(tempLine);
+    }
+});
+
+// 4.6 Vagonları Birbirine Bağlayan Raylar (N8N tarzı Bezier Kavisleri)
+function drawConnections() {
+    // Mevcut çizgileri temizle ama tempLine'a dokunma
+    Array.from(svgLines.children).forEach(child => {
+        if(child !== tempLine) svgLines.removeChild(child);
+    });
+
+    connections.forEach(conn => {
+        const nodeA = document.getElementById(conn.from);
+        const nodeB = document.getElementById(conn.to);
+
+        if(nodeA && nodeB) {
+            const parentRect = canvasInner.getBoundingClientRect();
+            const rectA = nodeA.getBoundingClientRect();
+            const rectB = nodeB.getBoundingClientRect();
+
+            // Portların koordinatlarını hesapla
+            const x1 = (rectA.right - parentRect.left) / scale;
+            const y1 = (rectA.top - parentRect.top + rectA.height / 2) / scale;
+            const x2 = (rectB.left - parentRect.left) / scale;
+            const y2 = (rectB.top - parentRect.top + rectB.height / 2) / scale;
+
+            const cp1x = x1 + Math.max((x2 - x1) / 2, 50);
+            const pathData = `M ${x1} ${y1} C ${cp1x} ${y1}, ${cp1x} ${y2}, ${x2} ${y2}`;
+
+            const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+            path.setAttribute("d", pathData);
+            path.setAttribute("fill", "none");
+            path.setAttribute("stroke", "#f39c12");
+            path.setAttribute("stroke-width", "3");
+            path.setAttribute("class", "animated-line"); // Hareketli Karınca Efekti!
+
+            // Çizgiye tıklanınca bağlantıyı silme özelliği
+            path.style.cursor = "pointer";
+            path.addEventListener("dblclick", () => {
+                connections = connections.filter(c => !(c.from === conn.from && c.to === conn.to));
+                drawConnections();
+            });
+
+            svgLines.appendChild(path);
+        }
+    });
+}
+
+// 4.7 Vagon Silme (Aradan vagon çıkarsa bağları onarır)
+window.deleteCanvasNode = function(id) {
+    document.getElementById(id)?.remove();
+    canvasNodes = canvasNodes.filter(n => n.id !== id);
+    drawLines();
+};
+
+
 const logoutBtn = document.getElementById("logoutBtn");
 if(logoutBtn) {
     logoutBtn.onclick = () => {
