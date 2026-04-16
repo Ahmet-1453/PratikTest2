@@ -9,21 +9,41 @@
 
     <style>
         @keyframes dashFlow {
-            from { stroke-dashoffset: 20;}
-            to {stroke-dashoffset: 0;}
+            from { stroke-dashoffset: 20; }
+            to { stroke-dashoffset: 0; }
         }
+
         .animated-line {
             stroke-dasharray: 6, 6;
             animation: dashFlow 0.5s linear infinite;
         }
-        /* Nokta bağlantı prizleri (Ports) */
+
         .node-port {
-            position: absolute; width: 14px; height: 14px; background: #fff; border: 3px solid #f39c12;
-            border-radius: 50%; cursor: crosshair; z-index: 10; transition: transform 0.2s;
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: #fff;
+            border: 3px solid #f39c12;
+            border-radius: 50%;
+            cursor: crosshair;
+            z-index: 10;
+            transition: transform 0.2s;
         }
-        .node-port:hover { transform: scale(1.3); background: #f39c12; }
-        .port-in { left: -8px; top: calc(50% - 7px); }
-        .port-out { right: -8px; top: calc(50% - 7px); }
+
+        .node-port:hover {
+            transform: scale(1.3);
+            background: #f39c12;
+        }
+
+        .port-in {
+            left: -8px;
+            top: calc(50% - 7px);
+        }
+
+        .port-out {
+            right: -8px;
+            top: calc(50% - 7px);
+        }
     </style>
 </head>
 <body>
@@ -46,8 +66,12 @@
             <div style="position: relative; display: inline-flex; background: #e9ecef; padding: 4px; border-radius: 8px; margin-bottom: 20px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.05);">
                 <div id="toggleHighlight" style="position: absolute; top: 4px; left: 4px; width: 165px; height: calc(100% - 8px); background: #fff; border-radius: 5px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);"></div>
 
-                <button id="viewTableBtn" style="position: relative; z-index: 1; width: 165px; background: transparent; border: none; padding: 8px 16px; cursor: pointer; font-weight: bold; color: #333; transition: color 0.3s;">📋 Tablo Görünümü</button>
-                <button id="viewCanvasBtn" style="position: relative; z-index: 1; width: 175px; background: transparent; border: none; padding: 8px 16px; cursor: pointer; font-weight: bold; color: #777; transition: color 0.3s;">🎨 Görsel Diyagram</button>
+                <button id="viewTableBtn" style="position: relative; z-index: 1; width: 165px; background: transparent; border: none; padding: 8px 16px; cursor: pointer; font-weight: bold; color: #333; transition: color 0.3s;">
+                    📋 Tablo Görünümü
+                </button>
+                <button id="viewCanvasBtn" style="position: relative; z-index: 1; width: 175px; background: transparent; border: none; padding: 8px 16px; cursor: pointer; font-weight: bold; color: #777; transition: color 0.3s;">
+                    🎨 Görsel Diyagram
+                </button>
             </div>
 
             <div id="tableViewArea">
@@ -63,44 +87,77 @@
                     <tbody id="stepsTableBody">
                     </tbody>
                 </table>
-                <button id="addStepBtn" style="background-color: #28a745; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; margin-bottom: 20px;">+ Yeni Adım Ekle</button>
+
+                <button id="addStepBtn" style="background-color: #28a745; color: white; border: none; padding: 8px 15px; border-radius: 5px; cursor: pointer; margin-bottom: 20px;">
+                    + Yeni Adım Ekle
+                </button>
             </div>
 
             <div id="canvasViewArea" style="display: none; position: relative; width: 100%; height: 600px; background: #f8f9fa; border: 2px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 20px;">
 
-                <button id="fullscreenBtn" style="position: absolute; right: 15px; top: 15px; z-index: 10; background: white; border: 1px solid #ddd; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">🔲 Tam Ekran</button>
-
-                <div id="canvasGrid" style="position: absolute; top: 0; left: 0; width: 5000px; height: 5000px; background-image: radial-gradient(#d1d5db 2px, transparent 2px); background-size: 30px 30px; transform-origin: 0 0;"></div>
-
                 <div id="canvasInner" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform-origin: 0 0;">
+                    <!-- ✅ Grid artık canvasInner içinde — zoom/pan ile birlikte hareket eder -->
+                    <div id="canvasGrid" style="position: absolute; top: -5000px; left: -5000px; width: 10000px; height: 10000px; background-image: radial-gradient(#d1d5db 2px, transparent 2px); background-size: 30px 30px; z-index: 0; pointer-events: none;"></div>
+
                     <svg id="canvasLines" style="position: absolute; top: 0; left: 0; width: 5000px; height: 5000px; pointer-events: none; z-index: 1; overflow: visible;"></svg>
+
                     <div id="canvasNodesContainer" style="position: absolute; top: 0; left: 0; width: 5000px; height: 5000px; z-index: 5;"></div>
                 </div>
 
-                <button id="openPaletteBtn" style="position: absolute; left: 15px; top: 15px; z-index: 9; background: white; border: 1px solid #ddd; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: none;">🛠️ Araçları Aç</button>
+                <button id="openPaletteBtn" style="position: absolute; left: 15px; top: 15px; z-index: 9; background: white; border: 1px solid #ddd; padding: 8px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); display: none;">
+                    🛠️ Araçları Aç
+                </button>
 
                 <div id="canvasPalette" style="position: absolute; left: 0; top: 0; height: 100%; width: 280px; background: white; border-right: 1px solid #ddd; box-shadow: 2px 0 10px rgba(0,0,0,0.05); z-index: 10; transition: transform 0.3s ease; display: flex; flex-direction: column;">
                     <div style="padding: 15px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; background: #f8f9fa;">
                         <h4 style="margin: 0; color: #333;">🛠️ Aksiyon Paleti</h4>
-                        <button id="closePaletteBtn" style="border: none; background: #e9ecef; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 12px; font-weight: bold;">✖ Kapat</button>
+                        <button id="closePaletteBtn" style="border: none; background: #e9ecef; border-radius: 4px; padding: 4px 8px; cursor: pointer; font-size: 12px; font-weight: bold;">
+                            ✖ Kapat
+                        </button>
                     </div>
 
                     <div style="padding: 15px; overflow-y: auto; flex: 1;">
-                        <div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 8px;">Navigasyon (Sayfa İşlemleri)</div>
-                        <div class="palette-item" data-action="goto" draggable="true" style="background: #e3f2fd; color: #0d47a1; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #bbdefb; font-size: 12px; font-weight: 600;">🌐 Adrese Git (goto)</div>
-                        <div class="palette-item" data-action="refresh" draggable="true" style="background: #e3f2fd; color: #0d47a1; padding: 8px; margin-bottom: 15px; border-radius: 4px; cursor: grab; border: 1px solid #bbdefb; font-size: 12px; font-weight: 600;">🔄 Sayfayı Yenile (refresh)</div>
+                        <div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 8px;">
+                            Navigasyon (Sayfa İşlemleri)
+                        </div>
+                        <div class="palette-item" data-action="goto" draggable="true" style="background: #e3f2fd; color: #0d47a1; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #bbdefb; font-size: 12px; font-weight: 600;">
+                            🌐 Adrese Git (goto)
+                        </div>
+                        <div class="palette-item" data-action="refresh" draggable="true" style="background: #e3f2fd; color: #0d47a1; padding: 8px; margin-bottom: 15px; border-radius: 4px; cursor: grab; border: 1px solid #bbdefb; font-size: 12px; font-weight: 600;">
+                            🔄 Sayfayı Yenile (refresh)
+                        </div>
 
-                        <div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 8px;">Etkileşim (Kullanıcı)</div>
-                        <div class="palette-item" data-action="click" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">🖱️ Tıkla (click)</div>
-                        <div class="palette-item" data-action="type" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">⌨️ Metin Gir (type)</div>
-                        <div class="palette-item" data-action="enter" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">↵ Enter'a Bas (enter)</div>
-                        <div class="palette-item" data-action="select" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">🗂️ Listeden Seç (select)</div>
-                        <div class="palette-item" data-action="hover" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 15px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">👆 Üzerine Gel (hover)</div>
+                        <div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 8px;">
+                            Etkileşim (Kullanıcı)
+                        </div>
+                        <div class="palette-item" data-action="click" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">
+                            🖱️ Tıkla (click)
+                        </div>
+                        <div class="palette-item" data-action="type" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">
+                            ⌨️ Metin Gir (type)
+                        </div>
+                        <div class="palette-item" data-action="enter" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">
+                            ↵ Enter'a Bas (enter)
+                        </div>
+                        <div class="palette-item" data-action="select" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">
+                            🗂️ Listeden Seç (select)
+                        </div>
+                        <div class="palette-item" data-action="hover" draggable="true" style="background: #e8f5e9; color: #1b5e20; padding: 8px; margin-bottom: 15px; border-radius: 4px; cursor: grab; border: 1px solid #c8e6c9; font-size: 12px; font-weight: 600;">
+                            👆 Üzerine Gel (hover)
+                        </div>
 
-                        <div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 8px;">Doğrulama & Bekleme</div>
-                        <div class="palette-item" data-action="verifyText" draggable="true" style="background: #fff3e0; color: #e65100; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #ffe0b2; font-size: 12px; font-weight: 600;">✔️ Metni Doğrula</div>
-                        <div class="palette-item" data-action="verifyElement" draggable="true" style="background: #fff3e0; color: #e65100; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #ffe0b2; font-size: 12px; font-weight: 600;">🔍 Element Var Mı?</div>
-                        <div class="palette-item" data-action="wait" draggable="true" style="background: #f3e5f5; color: #4a148c; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #e1bee7; font-size: 12px; font-weight: 600;">⏳ Bekle (wait)</div>
+                        <div style="font-size: 11px; font-weight: bold; color: #888; text-transform: uppercase; margin-bottom: 8px;">
+                            Doğrulama & Bekleme
+                        </div>
+                        <div class="palette-item" data-action="verifyText" draggable="true" style="background: #fff3e0; color: #e65100; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #ffe0b2; font-size: 12px; font-weight: 600;">
+                            ✔️ Metni Doğrula
+                        </div>
+                        <div class="palette-item" data-action="verifyElement" draggable="true" style="background: #fff3e0; color: #e65100; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #ffe0b2; font-size: 12px; font-weight: 600;">
+                            🔍 Element Var Mı?
+                        </div>
+                        <div class="palette-item" data-action="wait" draggable="true" style="background: #f3e5f5; color: #4a148c; padding: 8px; margin-bottom: 8px; border-radius: 4px; cursor: grab; border: 1px solid #e1bee7; font-size: 12px; font-weight: 600;">
+                            ⏳ Bekle (wait)
+                        </div>
                     </div>
                 </div>
             </div>
@@ -110,6 +167,7 @@
             <button id="saveScenarioBtn" class="update-btn" style="width: 100%;">Senaryoyu Kaydet</button>
 
             <hr style="margin: 30px 0; border: 0; border-top: 2px dashed #ddd;">
+
             <h3>Kayıtlı Senaryolar</h3>
             <table style="width: 100%; text-align: left; border-collapse: collapse; margin-top: 15px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
                 <thead>
@@ -123,7 +181,6 @@
                 <tbody id="savedScenariosTableBody">
                 </tbody>
             </table>
-
         </div>
     </div>
 </div>
