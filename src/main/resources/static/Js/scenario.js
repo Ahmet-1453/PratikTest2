@@ -101,6 +101,7 @@ if (canvasViewArea) {
     topControls.appendChild(goHomeBtn);
 
     const fullscreenBtn = document.createElement("button");
+    fullscreenBtn.id = "fsToggleBtn";
     fullscreenBtn.innerHTML = "🔲 Tam Ekran (F)";
     fullscreenBtn.style.cssText = "background:white;color:#333;border:1px solid #ddd;padding:8px 12px;border-radius:4px;cursor:pointer;font-weight:bold;box-shadow:0 2px 4px rgba(0,0,0,0.1);";
     topControls.appendChild(fullscreenBtn);
@@ -144,15 +145,22 @@ document.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
 
     if (key === "f") {
-        const btn = canvasViewArea.querySelector("button:last-child");
-        if (btn) btn.click();
+        e.preventDefault();
+        const fsBtn = document.getElementById("fsToggleBtn");
+        if (fsBtn) fsBtn.click();
     }
     if (key === "1") focusFirstNode();
+
     if (key === "t") {
-        const closed = canvasPalette.style.transform === "translateX(-100%)";
-        canvasPalette.style.transform = closed ? "translateX(0)" : "translateX(-100%)";
-        if (!closed && openPaletteBtn) setTimeout(() => { openPaletteBtn.style.display = "block"; }, 300);
-        else if (openPaletteBtn) openPaletteBtn.style.display = "none";
+        e.preventDefault();
+        const isClosed = canvasPalette.style.transform === "translateX(-100%)" || canvasPalette.style.transform === "";
+        if (isClosed) {
+            canvasPalette.style.transform = "translateX(0)";
+            if (openPaletteBtn) openPaletteBtn.style.display = "none";
+        } else {
+            canvasPalette.style.transform = "translateX(-100%)";
+            if (openPaletteBtn) setTimeout(() => { openPaletteBtn.style.display = "block"; }, 300);
+        }
     }
 
     const speed = 60;
@@ -344,7 +352,7 @@ function buildNodeInputs(type) {
 function createCanvasNode(type, name, x, y) {
     const nodeId    = "node_" + Date.now();
     const bgColor   = ACTION_COLORS[type] || "#f0f0f0";
-    const labelText = ACTION_LABELS[type] || name.split(" (")[0];
+    const labelText = name ? name.split(" (")[0] : type;
 
     const node = document.createElement("div");
     node.id    = nodeId;
