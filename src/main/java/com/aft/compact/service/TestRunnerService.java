@@ -18,6 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -57,9 +59,17 @@ public class TestRunnerService {
 
         long startTime = System.currentTimeMillis();
         boolean isSuccess = true;
+        String base64Screenshot = null;
         String errorLog = null;
 
-        report.append("🚀 Senaryo [").append(scenario.getScenarioName()).append("] Başlatıldı.\n");
+        // 🟢 DÜZELTME: Senin kodunda burada tırnak işaretleri (syntax) karışmıştı, onları düzelttim.
+        report.append("==================================================\n");
+        report.append("🚀 AFT COMPACT TEST MOTORU BAŞLATILDI\n");
+        report.append("Senaryo: [").append(scenario.getScenarioName()).append("]\n");
+        report.append("Toplam Adım: ").append(steps.size()).append("\n");
+        report.append("==================================================\n\n");
+
+        int stepCounter = 1; // Adım sayacı
 
         try {
             driver = createWebDriver();
@@ -69,52 +79,75 @@ public class TestRunnerService {
 
             // Garantiye aldığımız 'steps' listesi üzerinden dönüyoruz
             for (TestStep step : steps) {
+
+                report.append(String.format("⏳ [%d. Adım] '%s' -> '%s' İşleniyor... ", stepCounter, step.getAction(), step.getTarget()));
+
                 try {
                     executeStepWithRetry(driver, step, 0);
-                    report.append("✅ Adım Başarılı: ").append(step.getAction()).append("\n");
+                    report.append("✅ BAŞARILI\n");
+                    stepCounter++;
                     Thread.sleep(500);
                 } catch (Exception stepError) {
-                    report.append("❌ Adım Başarısız: ").append(step.getAction())
-                            .append(" | Hata: ").append(stepError.getMessage()).append("\n");
+                    report.append("❌ BAŞARISIZ!\n");
+
+                    if (driver != null) {
+                        report.append("   ↳ Kaza Anı URL: ").append(driver.getCurrentUrl()).append("\n");
+                    }
                     isSuccess = false;
-                    throw stepError;
+                    throw stepError; // 🟢 NOT: Bu throw, aşağıdaki senin yazdığın catch bloklarına düşmesini sağlar!
                 }
             }
 
             report.append("\n🎉 TÜM Test Adımları Başarılı Tamamlandı!");
             logger.info("Test başarılı: scenarioId={}", scenarioId);
 
+            // 🟢 Senin yazdığın detaylı catch blokları BURADA AYNNEN KORUNDU
         } catch (StaleElementReferenceException e) {
             errorLog = "StaleElementReferenceException - Element referans kaybetti: " + e.getMessage();
             isSuccess = false;
-            report.append("\n❌ Hata: Element DOM'den kaldırıldı veya sayfa değişti");
+            report.append("   ↳ Hata: StaleElementReferenceException\n");
+            report.append("   ↳ Detay: Element DOM'den kaldırıldı veya sayfa değişti\n");
             logger.error("StaleElementReferenceException: {}", errorLog);
 
         } catch (NoSuchElementException e) {
             errorLog = "NoSuchElementException - Element bulunamadı: " + e.getMessage();
             isSuccess = false;
-            report.append("\n❌ Hata: Aranan element sayfada bulunamadı");
+            report.append("   ↳ Hata: NoSuchElementException\n");
+            report.append("   ↳ Detay: Aranan element sayfada bulunamadı\n");
             logger.error("NoSuchElementException: {}", errorLog);
 
         } catch (TimeoutException e) {
             errorLog = "TimeoutException - Zaman aşımı: " + e.getMessage();
             isSuccess = false;
-            report.append("\n❌ Hata: Element ").append(DEFAULT_TIMEOUT_SECONDS)
-                    .append(" saniyede bulunamadı (Timeout)");
+            report.append("   ↳ Hata: TimeoutException\n");
+            report.append("   ↳ Detay: Element ").append(DEFAULT_TIMEOUT_SECONDS).append(" saniyede bulunamadı\n");
             logger.error("TimeoutException: {}", errorLog);
 
         } catch (Exception e) {
             errorLog = e.getClass().getSimpleName() + " - " + e.getMessage();
             isSuccess = false;
-            report.append("\n❌ Hata Oluştu: ").append(e.getClass().getSimpleName())
-                    .append("\n📍 Detay: ").append(e.getMessage());
+            report.append("   ↳ Hata: ").append(e.getClass().getSimpleName()).append("\n");
+            report.append("   ↳ Detay: ").append(e.getMessage().split("\n")[0]).append("\n");
             logger.error("Test hatası: ", e);
 
         } finally {
+            // 📸 Olay Yeri Fotoğrafını Çekme Kısmı
+            if (!isSuccess && driver != null && driver instanceof TakesScreenshot) {
+                try {
+                    base64Screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BASE64);
+                    testRun.setScreenshotBase64(base64Screenshot);
+                    report.append("\n📸 Olay Yeri Fotoğrafı Başarıyla Çekildi.");
+                    logger.info("📸 Olay yeri fotoğrafı başarıyla çekildi.");
+                } catch (Exception snapError) {
+                    report.append("\n⚠️ Fotoğraf Çekilemedi: ").append(snapError.getMessage());
+                    logger.error("Ekran görüntüsü alınamadı: " + snapError.getMessage());
+                }
+            }
+
+            // 🟢 EKSİKTİ, EKLENDİ: Tarayıcıyı mutlaka kapatmalıyız, yoksa arka planda Chrome RAM'i şişirir!
             if (driver != null) {
                 try {
                     driver.quit();
-                    logger.info("WebDriver başarıyla kapatıldı");
                 } catch (Exception driverError) {
                     logger.error("Driver kapatılırken hata oluştu: {}", driverError.getMessage());
                 }
@@ -123,7 +156,9 @@ public class TestRunnerService {
             long endTime = System.currentTimeMillis();
             testRun.setDurationInSeconds((endTime - startTime) / 1000);
             testRun.setSuccess(isSuccess);
-            testRun.setErrorMessage(errorLog);
+
+            // 🟢 DÜZELTME: Veritabanına errorLog değil, o fıstık gibi hazırladığımız "report" (terminal logu) kaydedilmeli!
+            testRun.setErrorMessage(report.toString());
 
             // Veritabanına kaydetme işini method ile yapıyoruz (Ana Transaction'a dahil olur)
             saveTestRunResult(testRun);

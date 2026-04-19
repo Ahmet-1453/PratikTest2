@@ -23,10 +23,27 @@
 
 <div class="main-content" id="main-content">
     <div class="content-area">
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: #f8f9fa; padding: 15px; border-radius: 6px; border: 1px solid #eee;">
+            <div style="flex: 1; margin-right: 20px;">
+                <input type="text" id="searchInput" placeholder="🔍 Senaryo Adı ile Ara..." style="width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; outline: none; font-size: 14px;">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button onclick="filterTable('ALL')" id="btnFilterAll" style="background: #333; color: white; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold;">Tümü</button>
+                <button onclick="filterTable('SUCCESS')" id="btnFilterSuccess" style="background: #e9ecef; color: #333; border: 1px solid #ccc; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold;">✅ Başarılı</button>
+                <button onclick="filterTable('FAIL')" id="btnFilterFail" style="background: #e9ecef; color: #333; border: 1px solid #ccc; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold;">❌ Başarısız</button>
+
+                <button onclick="exportToExcel()" style="background: #17a2b8; color: white; border: none; padding: 8px 15px; border-radius: 20px; cursor: pointer; font-weight: bold; margin-left: 15px;">📥 Excel İndir</button>
+            </div>
+        </div>
+
         <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
             <table style="width: 100%; border-collapse: collapse;">
                 <thead>
                 <tr style="background-color: #f8f9fa; text-align: left;">
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; width: 40px; text-align: center;">
+                        <input type="checkbox" id="selectAllCheckbox" onclick="toggleAllCheckboxes(this)" style="cursor: pointer;">
+                    </th>
                     <th style="padding: 12px; border-bottom: 2px solid #ddd;">ID</th>
                     <th style="padding: 12px; border-bottom: 2px solid #ddd;">Senaryo Adı</th>
                     <th style="padding: 12px; border-bottom: 2px solid #ddd;">Tarih</th>
@@ -45,14 +62,18 @@
 <div id="detailModal" class="modal">
     <div class="modal-content">
         <span class="close-btn" onclick="closeModal()">&times;</span>
-        <h2 style="margin-top: 0; color: #333;">Test Rapor Detayları</h2>
+
+        <h2 style="margin-top: 0; color: #333;">Test Rapor Detayları <span id="modalTestId"></span></h2>
         <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
 
-        <div style="background: #2b2b2b; color: #14ce14; padding: 15px; border-radius: 5px; font-family: monospace; height: 200px; overflow-y: auto;" id="errorLogBox">
+        <div style="background: #2b2b2b; color: #14ce14; padding: 15px; border-radius: 5px; font-family: monospace; height: 150px; overflow-y: auto; margin-bottom: 15px;" id="errorLogBox">
         </div>
 
-        <div style="margin-top: 20px; text-align: right;" id="aiButtonArea">
+        <div id="screenshotArea" style="text-align: center; display: none;">
+            <p style="margin-bottom: 5px; font-weight: bold; color: #dc3545;">📸 Olay Yeri (Hata Anı)</p>
+            <img id="errorImage" src="" style="max-width: 100%; border-radius: 5px; border: 2px solid #dc3545; box-shadow: 0 4px 8px rgba(0,0,0,0.1);">
         </div>
+
     </div>
 </div>
 

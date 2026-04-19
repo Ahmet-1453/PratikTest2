@@ -912,9 +912,56 @@ async function loadSavedScenarios() {
 loadSavedScenarios();
 
 // ==========================================
-// BÖLÜM 14: SENARYO ÇALIŞTIR / SİL
+// BÖLÜM 14: SENARYO ÇALIŞTIR (DAKTİLO TERMINAL) / SİL
 // ==========================================
-async function runScenario(id) {
+
+// 🚀 Çekmece Kontrolleri
+window.openDesignTerminal = function () {
+    const terminal = document.getElementById("designTerminal");
+    const body = document.getElementById("designTerminalBody");
+    if(terminal) terminal.style.bottom = "0";
+    if(body) body.innerHTML = "> 🚀 Test motoru hazırlanıyor...\n";
+};
+
+window.closeDesignTerminal = function () {
+    const terminal = document.getElementById("designTerminal");
+    if(terminal) terminal.style.bottom = "-350px";
+};
+
+// ⚡ Renkli Daktilo Efekti (Satır satır yazdırma ve renklendirme)
+async function typeWriterEffect(text, element) {
+    const lines = text.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+        let line = lines[i];
+
+        // 🎨 KELİME DEDEKTÖRÜ (Renklendirme Mantığı)
+        if (line.includes("❌") || line.includes("Hata:") || line.includes("Detay:") || line.includes("Kaza Anı") || line.includes("SUNUCU ÇÖKTÜ")) {
+            // Hatalar Kırmızı ve Kalın
+            line = `<span style="color: #ff4d4d; font-weight: bold;">${line}</span>`;
+        }
+        else if (line.includes("✅") || line.includes("KUSURSUZ TAMAMLANDI") || line.includes("İŞLEM TAMAMLANDI")) {
+            // Başarılar Parlak Yeşil
+            line = `<span style="color: #28a745; font-weight: bold;">${line}</span>`;
+        }
+        else if (line.includes("⏳") || line.includes("İşleniyor")) {
+            // İşlemde Olanlar Turuncu/Sarı
+            line = `<span style="color: #f39c12;">${line}</span>`;
+        }
+        else if (line.includes("📸")) {
+            // Fotoğraf/Medya olayları Açık Mavi
+            line = `<span style="color: #0dcaf0; font-weight: bold;">${line}</span>`;
+        }
+
+        element.innerHTML += line + "\n";
+        element.scrollTop = element.scrollHeight; // Hep en alta kaydır
+
+        // Satır aralarında 120 milisaniye bekle (Canlı akıyor hissi verir)
+        await new Promise(r => setTimeout(r, 120));
+    }
+}
+
+// ⚡ Terminal Entegreli Koşum Fonksiyonu
+window.runScenario = async function(id) {
     const token = localStorage.getItem("jwtToken");
     if (!token) {
         showModernToast("Oturum bulunamadı.", "error");
@@ -922,7 +969,9 @@ async function runScenario(id) {
         return;
     }
 
-    showModernToast(`#${id} numaralı senaryo başlatılıyor...\nArka planda Chrome ayağa kalkacak.`, "info");
+    openDesignTerminal();
+    const terminalBody = document.getElementById("designTerminalBody");
+    terminalBody.innerHTML += `> ⏳ #${id} numaralı senaryo arka planda Chrome üzerinde ayağa kaldırılıyor...\n> ⚠️ Lütfen test bitene kadar bekleyin...\n\n`;
 
     try {
         const res = await fetch(`/api/scenarios/run/${id}`, {
@@ -932,22 +981,39 @@ async function runScenario(id) {
 
         if (res.status === 401 || res.status === 403) {
             localStorage.removeItem("jwtToken");
-            showModernToast("Oturum süresi doldu.", "error");
-            setTimeout(() => window.location.href = "/Html/login.html", 300);
+            terminalBody.innerHTML += "> ❌ Oturum süresi doldu. Çıkış yapılıyor...";
+            setTimeout(() => window.location.href = "/Html/login.html", 500);
             return;
         }
 
-        const text = await res.text();
-        if (res.ok) {
-            showModernToast(`TEST SONUCU:\n${text}`, "success");
-        } else {
-            showModernToast(`Sunucu Hatası (${res.status}):\n${text || "Test başlatılamadı."}`, "error");
-        }
-    } catch {
-        showModernToast("Kritik Hata: Test motoruna ulaşılamadı!", "error");
-    }
-}
+        const rawText = await res.text();
 
+        if (res.ok) {
+            // BAŞARILI DURUM: Gelen logu daktilo efektiyle satır satır bas!
+            await typeWriterEffect(rawText, terminalBody);
+            terminalBody.innerHTML += "\n> ✅ İŞLEM TAMAMLANDI.";
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        } else {
+            // ADAM GİBİ HATA YAKALAMA (Backend tamamen çökerse)
+            terminalBody.innerHTML += `\n> ❌ SUNUCU ÇÖKTÜ (HTTP ${res.status}):\n`;
+
+            // Eğer Spring Boot çirkin bir HTML hata sayfası döndüyse, sadece başlığını al
+            if(rawText.includes("<html>") || rawText.includes("Whitelabel Error")) {
+                terminalBody.innerHTML += `> Sistem Hatası: Backend (Java) tarafında beklenmeyen bir çökme yaşandı (Örn: ChromeDriver eksik veya DB koptu).\n`;
+            } else {
+                terminalBody.innerHTML += `> Detay: ${rawText.substring(0, 300)}...\n`;
+            }
+            terminalBody.scrollTop = terminalBody.scrollHeight;
+        }
+
+    } catch (error) {
+        // ADAM GİBİ HATA YAKALAMA (Ağ bağlantısı koparsa veya API hiç yoksa)
+        terminalBody.innerHTML += `\n> ❌ KRİTİK AĞ HATASI: Test motoruna ulaşılamadı!\n> Detay: Sunucu kapalı olabilir veya internet bağlantınız koptu. (${error.message})`;
+        terminalBody.scrollTop = terminalBody.scrollHeight;
+    }
+};
+
+// (Silme fonksiyonu aynen kalıyor)
 async function deleteScenario(id) {
     const ok = await showModernConfirm("Bu senaryoyu silmek istediğinize emin misiniz?");
     if (!ok) return;

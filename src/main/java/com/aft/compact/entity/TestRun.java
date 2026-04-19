@@ -21,8 +21,11 @@ public class TestRun {
     private boolean isSuccess;
 
     @Column(columnDefinition = "TEXT")
+    private String aiAnalysisResult;
+
+    @Column(columnDefinition = "TEXT")
     private String errorMessage;
 
     @Column(columnDefinition = "TEXT")
-    private String aiAnalysisResult;
+    private String screenshotBase64;
 }
