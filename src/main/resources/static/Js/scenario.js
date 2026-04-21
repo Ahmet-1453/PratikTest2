@@ -1,4 +1,4 @@
-// ==========================================
+﻿// ==========================================
 // AFT COMPACT — SCENARIO.JS (FULL CLEAN)
 // ==========================================
 
@@ -989,7 +989,6 @@ window.runScenario = async function(id) {
         const rawText = await res.text();
 
         if (res.ok) {
-            // BAŞARILI DURUM: Gelen logu daktilo efektiyle satır satır bas!
             await typeWriterEffect(rawText, terminalBody);
             terminalBody.innerHTML += "\n> ✅ İŞLEM TAMAMLANDI.";
             terminalBody.scrollTop = terminalBody.scrollHeight;
@@ -1044,13 +1043,31 @@ async function deleteScenario(id) {
 // ==========================================
 // BÖLÜM 15: ADIM DÜZENLEYICI MODAL
 // ==========================================
+
+let modalCanvasNodes     = [];
+let modalConnections     = [];
+let modalScale           = 1;
+let modalPanX            = 60;
+let modalPanY            = 40;
+let modalIsPanning       = false;
+let modalPanStartX       = 0;
+let modalPanStartY       = 0;
+let modalIsDragging      = false;
+let modalDraggedNode     = null;
+let modalDragOffsetX     = 0;
+let modalDragOffsetY     = 0;
+let modalEventsAttached  = false;
+let currentModalScenarioId = null;
+let draggedModalItem     = null;
+
+let modalEventController = null;
+
 const STEP_MODAL_HTML = `
 <style>
 #stepModalOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center;z-index:1050;backdrop-filter:blur(3px);}
 #stepModalOverlay.active{display:flex;}
-.step-modal{background:#fff;width:860px;max-width:95%;max-height:85vh;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,0.25);font-family:'Inter',sans-serif;}
+.step-modal{background:#fff;width:860px;max-width:95%;height:85vh;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,0.25);font-family:'Inter',sans-serif;}
 .smodal-header{padding:15px 20px;background:#f8f9fa;border-bottom:1px solid #ddd;display:flex;justify-content:space-between;align-items:center;}
-.smodal-body{padding:20px;overflow-y:auto;flex-grow:1;}
 .smodal-footer{padding:15px 20px;background:#f8f9fa;border-top:1px solid #ddd;text-align:right;}
 .step-row{display:grid;grid-template-columns:30px 1.5fr 2fr 2fr auto;gap:10px;margin-bottom:8px;padding:10px;background:#f8f9fa;border:1px solid #eee;border-radius:4px;align-items:center;transition:background 0.2s;}
 .step-row.dragging{opacity:0.5;background:#e9ecef;}
@@ -1059,14 +1076,74 @@ const STEP_MODAL_HTML = `
 .row-actions{display:flex;gap:5px;}
 .step-row input,.step-row select{padding:7px;border:1px solid #ccc;border-radius:4px;width:100%;box-sizing:border-box;outline:none;font-size:13px;}
 .step-row input:focus,.step-row select:focus{border-color:#f39c12;}
+
+.modal-palette-item {
+    padding: 7px 9px; margin-bottom: 5px; border-radius: 4px; cursor: pointer;
+    font-size: 11px; font-weight: 600; border: 1px solid rgba(0,0,0,0.08);
+    transition: transform 0.15s, box-shadow 0.15s; user-select: none;
+}
+.modal-palette-item:hover { transform: translateX(3px); box-shadow: 0 2px 6px rgba(0,0,0,0.12); }
+.modal-palette-item:active { transform: scale(0.97); }
+
+#modalCanvasInner { margin-left: 200px; } 
+
+#stepModalBody, #modalCanvasArea { animation: modalFadeIn 0.25s ease; }
+@keyframes modalFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
 </style>
+
 <div id="stepModalOverlay">
   <div class="step-modal">
     <div class="smodal-header">
       <h3 id="stepModalTitle" style="margin:0;font-size:17px;color:#333;">Adım Düzenleyici</h3>
       <button onclick="closeStepModal()" style="border:none;background:none;font-size:24px;cursor:pointer;color:#666;line-height:1;">&times;</button>
     </div>
-    <div class="smodal-body" id="stepModalBody"></div>
+
+    <div id="modalViewToggle" style="position:relative;display:flex;background:#e9ecef;padding:4px;border-bottom:1px solid #ddd;gap:0;">
+        <div id="modalToggleHighlight" style="
+            position:absolute;top:4px;left:4px;
+            width:calc(50% - 4px);height:calc(100% - 8px);
+            background:white;border-radius:5px;
+            box-shadow:0 2px 6px rgba(0,0,0,0.1);
+            transition:transform 0.3s cubic-bezier(0.4,0,0.2,1);
+            pointer-events:none;
+        "></div>
+        <button id="modalTableBtn" onclick="switchModalView('table')" style="position:relative;z-index:1;flex:1;padding:9px;border:none;background:transparent;font-weight:bold;font-size:13px;cursor:pointer;color:#333;transition:color 0.3s;">📋 Tablo Modu</button>
+        <button id="modalCanvasBtn" onclick="switchModalView('canvas')" style="position:relative;z-index:1;flex:1;padding:9px;border:none;background:transparent;font-weight:bold;font-size:13px;cursor:pointer;color:#777;transition:color 0.3s;">🎨 Diyagram Modu</button>
+    </div>
+
+    <div class="smodal-body" style="padding:0;overflow:hidden;flex-grow:1;display:flex;flex-direction:column;">
+        <div id="stepModalBody" style="padding:20px;overflow-y:auto;flex-grow:1;"></div>
+
+        <div id="modalCanvasArea" style="display:none;flex-grow:1;position:relative;background:#f8f9fa;overflow:hidden;min-height:400px;">
+            <div id="modalPalette" style="position:absolute;left:0;top:0;height:100%;width:200px;background:white;border-right:1px solid #ddd;box-shadow:2px 0 8px rgba(0,0,0,0.06);z-index:20;display:flex;flex-direction:column;">
+                <div style="padding:10px 12px;background:#f8f9fa;border-bottom:1px solid #eee;font-size:11px;font-weight:bold;color:#555;text-transform:uppercase;letter-spacing:0.5px;">🛠️ Aksiyon Ekle</div>
+                <div style="padding:8px;overflow-y:auto;flex:1;">
+                    <div style="font-size:10px;font-weight:bold;color:#aaa;text-transform:uppercase;margin:4px 0 6px;">Navigasyon</div>
+                    <div class="modal-palette-item" data-action="goto" style="background:#e3f2fd;color:#0d47a1;">🌐 Adrese Git</div>
+                    <div class="modal-palette-item" data-action="refresh" style="background:#e3f2fd;color:#0d47a1;">🔄 Yenile</div>
+                    <div style="font-size:10px;font-weight:bold;color:#aaa;text-transform:uppercase;margin:10px 0 6px;">Etkileşim</div>
+                    <div class="modal-palette-item" data-action="click" style="background:#e8f5e9;color:#1b5e20;">🖱️ Tıkla</div>
+                    <div class="modal-palette-item" data-action="type" style="background:#e8f5e9;color:#1b5e20;">⌨️ Metin Gir</div>
+                    <div class="modal-palette-item" data-action="enter" style="background:#e8f5e9;color:#1b5e20;">↵ Enter</div>
+                    <div class="modal-palette-item" data-action="select" style="background:#e8f5e9;color:#1b5e20;">🗂️ Seç</div>
+                    <div class="modal-palette-item" data-action="hover" style="background:#e8f5e9;color:#1b5e20;">👆 Hover</div>
+                    <div style="font-size:10px;font-weight:bold;color:#aaa;text-transform:uppercase;margin:10px 0 6px;">Doğrulama</div>
+                    <div class="modal-palette-item" data-action="verifyText" style="background:#fff3e0;color:#e65100;">✔️ Metin Doğrula</div>
+                    <div class="modal-palette-item" data-action="verifyElement" style="background:#fff3e0;color:#e65100;">🔍 Element Var mı</div>
+                    <div class="modal-palette-item" data-action="wait" style="background:#f3e5f5;color:#4a148c;">⏳ Bekle</div>
+                </div>
+            </div>
+
+            <div id="modalCanvasInner" style="position:absolute;top:0;left:0;width:3000px;height:3000px;transform-origin:0 0;">
+                <svg id="modalCanvasSvg" style="position:absolute;top:0;left:0;width:3000px;height:3000px;pointer-events:none;overflow:visible;"></svg>
+                <div id="modalCanvasNodes" style="position:absolute;top:0;left:0;width:3000px;height:3000px;"></div>
+            </div>
+        </div>
+    </div>
+
     <div class="smodal-footer">
       <button onclick="addModalStepRow()" style="background:#28a745;color:#fff;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;float:left;font-weight:bold;">+ Yeni Adım</button>
       <button onclick="closeStepModal()" style="background:#6c757d;color:#fff;border:none;padding:8px 15px;border-radius:4px;cursor:pointer;margin-right:10px;font-weight:bold;">İptal</button>
@@ -1080,16 +1157,8 @@ if (!document.getElementById("stepModalOverlay")) {
     document.body.insertAdjacentHTML("beforeend", STEP_MODAL_HTML);
 }
 
-let currentModalScenarioId = null;
-let draggedModalItem        = null;
-
 function escAttr(v = "") {
-    return String(v)
-        .replace(/&/g, "&amp;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
+    return String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function getModalRowHTML(step) {
@@ -1097,9 +1166,7 @@ function getModalRowHTML(step) {
     const safeTarget = escAttr(step.target || "");
     const safeValue  = escAttr(step.value  || "");
     return `
-    <div class="step-row" data-id="${safeId}" draggable="true"
-         ondragstart="handleModalDragStart(event)" ondragend="handleModalDragEnd(event)"
-         ondragover="handleModalDragOver(event)" ondrop="handleModalDrop(event)">
+    <div class="step-row" data-id="${safeId}" draggable="true" ondragstart="handleModalDragStart(event)" ondragend="handleModalDragEnd(event)" ondragover="handleModalDragOver(event)" ondrop="handleModalDrop(event)">
       <div class="drag-handle" title="Sürükle">☰</div>
       <select class="s-action">
         <option value="">Seçiniz...</option>
@@ -1161,8 +1228,7 @@ function drawModalSteps(steps) {
     });
 
     container.addEventListener("change", (e) => {
-        if (e.target.classList.contains("s-action"))
-            applyModalSmartUI(e.target.closest(".step-row"));
+        if (e.target.classList.contains("s-action")) applyModalSmartUI(e.target.closest(".step-row"));
     });
 
     if (steps.length === 0) addModalStepRow();
@@ -1210,31 +1276,464 @@ async function openStepModal(id, name) {
     }
 }
 
+window.switchModalView = function(mode) {
+    const tableArea  = document.getElementById("stepModalBody");
+    const canvasArea = document.getElementById("modalCanvasArea");
+    const tableBtn   = document.getElementById("modalTableBtn");
+    const canvasBtn  = document.getElementById("modalCanvasBtn");
+    const highlight  = document.getElementById("modalToggleHighlight");
+
+    if (mode === "canvas") {
+        const currentSteps = getStepsFromModalTable();
+        tableArea.style.display  = "none";
+        canvasArea.style.display = "flex";
+
+        if (highlight) highlight.style.transform = "translateX(100%)";
+        tableBtn.style.color  = "#777";
+        canvasBtn.style.color = "#333";
+
+        loadStepsToModalCanvas(currentSteps);
+        setupModalCanvasEvents();
+        setupModalPaletteEvents();
+
+    } else {
+        const currentSteps = getStepsFromModalCanvas();
+        canvasArea.style.display = "none";
+        tableArea.style.display  = "block";
+
+        if (highlight) highlight.style.transform = "translateX(0)";
+        tableBtn.style.color  = "#333";
+        canvasBtn.style.color = "#777";
+
+        drawModalSteps(currentSteps);
+    }
+};
+
+function getStepsFromModalTable() {
+    const rows  = document.querySelectorAll("#stepRowsContainer .step-row");
+    const steps = [];
+    rows.forEach((row, i) => {
+        steps.push({
+            id:        row.getAttribute("data-id") || null,
+            stepOrder: i + 1,
+            action:    row.querySelector(".s-action")?.value  || "",
+            target:    row.querySelector(".s-target")?.value  || "",
+            value:     row.querySelector(".s-value")?.value   || ""
+        });
+    });
+    return steps;
+}
+
+function getStepsFromModalCanvas() {
+    if (modalCanvasNodes.length === 0) return [];
+    const inCount = {};
+    modalCanvasNodes.forEach(n => inCount[n.id] = 0);
+    modalConnections.forEach(c => { inCount[c.to] = (inCount[c.to] || 0) + 1; });
+
+    const startNodes = modalCanvasNodes.filter(n => inCount[n.id] === 0);
+    if (startNodes.length === 0) return [];
+
+    const steps   = [];
+    let currentId = startNodes[0].id;
+    let order     = 1;
+    const visited = new Set();
+
+    while (currentId) {
+        if (visited.has(currentId)) break;
+        visited.add(currentId);
+
+        const nodeObj = modalCanvasNodes.find(n => n.id === currentId);
+        if (nodeObj) {
+            const el      = nodeObj.element;
+            const target  = el.querySelector(".mc-target")?.value.trim() || "";
+            const value   = el.querySelector(".mc-value")?.value.trim()  || "";
+            steps.push({
+                id:        nodeObj.dbId || null,
+                stepOrder: order,
+                action:    nodeObj.type,
+                target,
+                value
+            });
+            order++;
+        }
+        const next = modalConnections.find(c => c.from === currentId);
+        currentId  = next ? next.to : null;
+    }
+    return steps;
+}
+
+function loadStepsToModalCanvas(steps) {
+    modalCanvasNodes  = [];
+    modalConnections  = [];
+    const nodesDiv = document.getElementById("modalCanvasNodes");
+    const svg      = document.getElementById("modalCanvasSvg");
+
+    if (nodesDiv) nodesDiv.innerHTML = "";
+    if (svg)      svg.innerHTML      = "";
+    if (!steps || steps.length === 0) return;
+
+    const START_X = 80;
+    const START_Y = 60;
+    const GAP_X   = 280;
+
+    const createdIds = [];
+    steps.forEach((step, index) => {
+        const nodeId = "mnode_" + Date.now() + "_" + index;
+        const x      = START_X + index * GAP_X;
+        const y      = START_Y;
+
+        createModalNode(nodeId, step, x, y);
+        createdIds.push(nodeId);
+    });
+
+    for (let i = 0; i < createdIds.length - 1; i++) {
+        modalConnections.push({ from: createdIds[i], to: createdIds[i + 1] });
+    }
+
+    updateModalCanvasTransform();
+    drawModalConnections();
+    renumberModalNodes();
+}
+
+function createModalNode(nodeId, step, x, y) {
+    const nodesDiv = document.getElementById("modalCanvasNodes");
+    if (!nodesDiv) return;
+
+    const bgColor = ACTION_COLORS[step.action] || "#f0f0f0";
+    const node = document.createElement("div");
+    node.id    = nodeId;
+    node.style.cssText = `
+        position:absolute;left:${x}px;top:${y}px;width:220px;
+        background:white;border:2px solid #555;border-radius:8px;
+        box-shadow:0 3px 10px rgba(0,0,0,0.12);user-select:none;z-index:5;
+    `;
+
+    const inputsHTML = buildModalNodeInputs(step);
+    node.innerHTML = `
+        <div class="mc-header" style="background:#2c3e50;color:white;padding:7px 10px;border-radius:6px 6px 0 0;font-weight:bold;display:flex;justify-content:space-between;align-items:center;font-size:12px;cursor:grab;">
+            <span style="background:${bgColor};color:#333;padding:2px 6px;border-radius:3px;font-size:11px;">${step.stepOrder || "?"}. ${ACTION_LABELS[step.action] || step.action}</span>
+            <span class="mc-delete" style="color:#ff6b6b;cursor:pointer;font-size:15px;" title="Sil">✖</span>
+        </div>
+        <div style="padding:8px;">${inputsHTML}</div>
+    `;
+
+    node.querySelector(".mc-delete").addEventListener("click", () => {
+        node.remove();
+        modalCanvasNodes = modalCanvasNodes.filter(n => n.id !== nodeId);
+        modalConnections = modalConnections.filter(c => c.from !== nodeId && c.to !== nodeId);
+        drawModalConnections();
+        renumberModalNodes();
+        showModernToast("Adım silindi.", "info");
+    });
+
+    const header = node.querySelector(".mc-header");
+    header.addEventListener("mousedown", (e) => {
+        if (e.target.classList.contains("mc-delete")) return;
+        e.stopPropagation();
+        const rect       = node.getBoundingClientRect();
+        modalIsDragging  = true;
+        modalDraggedNode = node;
+        modalDragOffsetX = (e.clientX - rect.left)  / modalScale;
+        modalDragOffsetY = (e.clientY - rect.top)   / modalScale;
+        header.style.cursor = "grabbing";
+    });
+
+    nodesDiv.appendChild(node);
+    modalCanvasNodes.push({ id: nodeId, dbId: step.id || null, type: step.action, element: node });
+}
+
+function buildModalNodeInputs(step) {
+    const base = `style="width:100%;padding:5px;border:1px solid #ccc;border-radius:3px;font-size:12px;outline:none;box-sizing:border-box;"`;
+    const safeTarget = escAttr(step.target || "");
+    const safeValue  = escAttr(step.value  || "");
+
+    if (step.action === "refresh") return `<div style="font-size:11px;color:#999;text-align:center;padding:3px;font-style:italic;">Hedef/Değer gerekmez</div>`;
+    if (["click","hover","verifyElement","enter"].includes(step.action)) return `<input class="mc-target" value="${safeTarget}" placeholder="Hedef (ID/XPath)" ${base}>`;
+    if (step.action === "goto") return `<input class="mc-target" value="${safeTarget}" placeholder="URL (https://...)" ${base}>`;
+    if (step.action === "wait") return `<input class="mc-target" type="number" value="${safeTarget}" placeholder="Saniye" ${base}>`;
+    return `
+        <input class="mc-target" value="${safeTarget}" placeholder="Hedef (ID/XPath)" ${base} style="margin-bottom:5px;">
+        <input class="mc-value" value="${safeValue}" placeholder="Değer" ${base}>
+    `;
+}
+
+function drawModalConnections() {
+    const svg    = document.getElementById("modalCanvasSvg");
+    const inner  = document.getElementById("modalCanvasInner");
+    if (!svg || !inner) return;
+
+    svg.innerHTML = "";
+    modalConnections.forEach(conn => {
+        const nodeA = document.getElementById(conn.from);
+        const nodeB = document.getElementById(conn.to);
+        if (!nodeA || !nodeB) return;
+
+        const parentRect = inner.getBoundingClientRect();
+        const rectA      = nodeA.getBoundingClientRect();
+        const rectB      = nodeB.getBoundingClientRect();
+
+        const x1 = (rectA.right - parentRect.left) / modalScale;
+        const y1 = (rectA.top   - parentRect.top + rectA.height / 2) / modalScale;
+        const x2 = (rectB.left  - parentRect.left) / modalScale;
+        const y2 = (rectB.top   - parentRect.top + rectB.height / 2) / modalScale;
+        const cp = x1 + Math.max((x2 - x1) / 2, 50);
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", `M ${x1} ${y1} C ${cp} ${y1}, ${cp} ${y2}, ${x2} ${y2}`);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#f39c12");
+        path.setAttribute("stroke-width", "2.5");
+        path.setAttribute("stroke-dasharray", "6,6");
+        svg.appendChild(path);
+    });
+}
+
+function updateModalCanvasTransform() {
+    const inner = document.getElementById("modalCanvasInner");
+    if (inner) inner.style.transform = `translate(${modalPanX}px, ${modalPanY}px) scale(${modalScale})`;
+}
+
+function setupModalCanvasEvents() {
+    const area = document.getElementById("modalCanvasArea");
+    if (!area || modalEventsAttached) return;
+    modalEventsAttached = true;
+
+    if (modalEventController) modalEventController.abort();
+    modalEventController = new AbortController();
+    const sig = modalEventController.signal;
+
+    area.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.9 : 1.1;
+        modalScale   = Math.min(2, Math.max(0.3, modalScale * factor));
+        updateModalCanvasTransform();
+    }, { passive: false, signal: sig });
+
+    area.addEventListener("mousedown", (e) => {
+        if (modalIsDragging) return;
+        if (e.target.closest(".mc-header") || e.target.closest(".mc-delete") || e.target.closest("#modalPalette")) return;
+        if (e.target.tagName === "INPUT") return;
+        modalIsPanning  = true;
+        modalPanStartX  = e.clientX - modalPanX;
+        modalPanStartY  = e.clientY - modalPanY;
+        area.style.cursor = "grabbing";
+    }, { signal: sig });
+
+    window.addEventListener("mousemove", (e) => {
+        if (modalIsPanning) {
+            modalPanX = e.clientX - modalPanStartX;
+            modalPanY = e.clientY - modalPanStartY;
+            updateModalCanvasTransform();
+        }
+        if (modalIsDragging && modalDraggedNode) {
+            const rect = area.getBoundingClientRect();
+            const newX = (e.clientX - rect.left - 200 - modalPanX) / modalScale - modalDragOffsetX;
+            const newY = (e.clientY - rect.top  - modalPanY) / modalScale - modalDragOffsetY;
+            modalDraggedNode.style.left = `${newX}px`;
+            modalDraggedNode.style.top  = `${newY}px`;
+            drawModalConnections();
+        }
+    }, { signal: sig });
+
+    window.addEventListener("mouseup", () => {
+        if (modalIsPanning) {
+            modalIsPanning    = false;
+            area.style.cursor = "default";
+        }
+        if (modalIsDragging) {
+            modalIsDragging = false;
+            if (modalDraggedNode) {
+                const h = modalDraggedNode.querySelector(".mc-header");
+                if (h) h.style.cursor = "grab";
+            }
+            modalDraggedNode = null;
+        }
+    }, { signal: sig });
+
+    document.addEventListener("keydown", (e) => {
+        const overlay = document.getElementById("stepModalOverlay");
+        if (!overlay || !overlay.classList.contains("active")) return;
+
+        const canvasArea = document.getElementById("modalCanvasArea");
+        if (!canvasArea || canvasArea.style.display === "none") return;
+
+        if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+
+        const key = e.key.toLowerCase();
+
+        if (key === "f") {
+            e.preventDefault();
+            e.stopPropagation();
+            const modal = document.querySelector(".step-modal");
+            if (!modal) return;
+            if (!document.fullscreenElement) {
+                modal.requestFullscreen().catch(() => showModernToast("Tam ekran desteklenmiyor", "error"));
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        if (key === "1") {
+            e.preventDefault();
+            e.stopPropagation();
+            if (modalCanvasNodes.length === 0) return;
+            const inCount = {};
+            modalCanvasNodes.forEach(n => inCount[n.id] = 0);
+            modalConnections.forEach(c => { inCount[c.to] = (inCount[c.to] || 0) + 1; });
+            const first = modalCanvasNodes.find(n => inCount[n.id] === 0) || modalCanvasNodes[0];
+            if (!first) return;
+            modalScale = 1;
+            const area2 = document.getElementById("modalCanvasArea");
+            if (area2) {
+                modalPanX = -(parseInt(first.element.style.left) * modalScale) + (area2.clientWidth - 200) / 2 - 110;
+                modalPanY = -(parseInt(first.element.style.top)  * modalScale) + area2.clientHeight / 2 - 60;
+            }
+            updateModalCanvasTransform();
+        }
+
+        if (key === "t") {
+            e.preventDefault();
+            e.stopPropagation();
+            const pal = document.getElementById("modalPalette");
+            if (!pal) return;
+            const isOpen = pal.style.transform !== "translateX(-200px)";
+            pal.style.transition = "transform 0.3s ease";
+            if (isOpen) {
+                pal.style.transform = "translateX(-200px)";
+            } else {
+                pal.style.transform = "translateX(0)";
+            }
+        }
+
+        const speed = 60;
+        if (key === "w") { modalPanY += speed; updateModalCanvasTransform(); }
+        if (key === "s") { modalPanY -= speed; updateModalCanvasTransform(); }
+        if (key === "a") { modalPanX += speed; updateModalCanvasTransform(); }
+        if (key === "d") { modalPanX -= speed; updateModalCanvasTransform(); }
+
+    }, { signal: sig, capture: true });
+}
+
+function setupModalPaletteEvents() {
+    const palette = document.getElementById("modalPalette");
+    if (!palette || palette.dataset.eventsReady === "1") return;
+    palette.dataset.eventsReady = "1";
+
+    palette.addEventListener("click", (e) => {
+        const item = e.target.closest(".modal-palette-item");
+        if (!item) return;
+
+        const action   = item.getAttribute("data-action");
+        const lastNode = modalCanvasNodes[modalCanvasNodes.length - 1];
+        let x = 80, y = 60;
+
+        if (lastNode) {
+            x = parseInt(lastNode.element.style.left) + 260;
+            y = parseInt(lastNode.element.style.top);
+        }
+
+        const newStep = { id: null, stepOrder: modalCanvasNodes.length + 1, action, target: "", value: "" };
+        const nodeId = "mnode_" + Date.now();
+        const prevId = lastNode ? lastNode.id : null;
+
+        createModalNode(nodeId, newStep, x, y);
+
+        if (prevId) {
+            modalConnections = modalConnections.filter(c => c.from !== prevId);
+            modalConnections.push({ from: prevId, to: nodeId });
+        }
+
+        drawModalConnections();
+        renumberModalNodes();
+
+        const area = document.getElementById("modalCanvasArea");
+        if (area) {
+            modalPanX = -(x * modalScale) + (area.clientWidth - 200) / 2 - 110;
+            modalPanY = -(y * modalScale) + area.clientHeight / 2 - 60;
+            updateModalCanvasTransform();
+        }
+
+        showModernToast(`${ACTION_LABELS[action] || action} eklendi.`, "success");
+    });
+}
+
+function renumberModalNodes() {
+    if (modalCanvasNodes.length === 0) return;
+    const inCount = {};
+    modalCanvasNodes.forEach(n => inCount[n.id] = 0);
+    modalConnections.forEach(c => { inCount[c.to] = (inCount[c.to] || 0) + 1; });
+
+    const startNodes = modalCanvasNodes.filter(n => inCount[n.id] === 0);
+    if (startNodes.length === 0) return;
+
+    let currentId = startNodes[0].id;
+    let order     = 1;
+    const visited = new Set();
+
+    while (currentId) {
+        if (visited.has(currentId)) break;
+        visited.add(currentId);
+
+        const nodeObj = modalCanvasNodes.find(n => n.id === currentId);
+        if (nodeObj) {
+            const span = nodeObj.element.querySelector(".mc-header span");
+            if (span) {
+                const label = ACTION_LABELS[nodeObj.type] || nodeObj.type;
+                const bg    = ACTION_COLORS[nodeObj.type] || "#eee";
+                span.style.background = bg;
+                span.textContent      = `${order}. ${label}`;
+                order++;
+            }
+        }
+        const next = modalConnections.find(c => c.from === currentId);
+        currentId  = next ? next.to : null;
+    }
+}
+
 window.closeStepModal = function() {
+    if (modalEventController) {
+        modalEventController.abort();
+        modalEventController = null;
+    }
+
     document.getElementById("stepModalOverlay").classList.remove("active");
     currentModalScenarioId = null;
+
+    modalCanvasNodes    = [];
+    modalConnections    = [];
+    modalScale          = 1;
+    modalPanX           = 60;
+    modalPanY           = 40;
+    modalIsPanning      = false;
+    modalIsDragging     = false;
+    modalDraggedNode    = null;
+    modalEventsAttached = false;
+
+    const palette = document.getElementById("modalPalette");
+    if (palette) delete palette.dataset.eventsReady;
+
+    const tableArea  = document.getElementById("stepModalBody");
+    const canvasArea = document.getElementById("modalCanvasArea");
+    const highlight  = document.getElementById("modalToggleHighlight");
+    const tableBtn   = document.getElementById("modalTableBtn");
+    const canvasBtn  = document.getElementById("modalCanvasBtn");
+
+    if (tableArea)  tableArea.style.display  = "block";
+    if (canvasArea) canvasArea.style.display = "none";
+    if (highlight)  highlight.style.transform = "translateX(0)";
+    if (tableBtn)   tableBtn.style.color  = "#333";
+    if (canvasBtn)  canvasBtn.style.color = "#777";
 };
 
 window.saveModalSteps = async function() {
     if (!currentModalScenarioId) return;
 
-    const rows  = document.querySelectorAll("#stepRowsContainer .step-row");
-    const steps = [];
+    const canvasArea = document.getElementById("modalCanvasArea");
+    const isCanvas   = canvasArea && canvasArea.style.display !== "none";
+    const steps      = isCanvas ? getStepsFromModalCanvas() : getStepsFromModalTable();
 
-    rows.forEach((row, i) => {
-        const idVal  = row.getAttribute("data-id");
-        const action = row.querySelector(".s-action")?.value.trim()  || "";
-        const target = row.querySelector(".s-target")?.value.trim()  || "";
-        const value  = row.querySelector(".s-value")?.value.trim()   || "";
-        steps.push({
-            id: (idVal && idVal !== "" && idVal !== "null") ? parseInt(idVal) : null,
-            stepOrder: i + 1,
-            action, target, value
-        });
-    });
-
-    if (steps.some(s => !s.action))
-        return showModernToast("Hata: Aksiyon tipi boş adımlar var!", "error");
+    if (steps.some(s => !s.action)) return showModernToast("Hata: Aksiyon tipi boş adımlar var!", "error");
+    steps.forEach((s, i) => s.stepOrder = i + 1);
 
     const btn   = document.getElementById("modalSaveBtn");
     const token = localStorage.getItem("jwtToken");
@@ -1271,7 +1770,6 @@ window.saveModalSteps = async function() {
     }
 };
 
-// Modal Drag & Drop
 window.handleModalDragStart = function(e) {
     draggedModalItem = e.target.closest(".step-row");
     e.dataTransfer.effectAllowed = "move";
@@ -1280,17 +1778,13 @@ window.handleModalDragStart = function(e) {
 window.handleModalDragEnd = function() {
     if (draggedModalItem) draggedModalItem.classList.remove("dragging");
     draggedModalItem = null;
-    document.querySelectorAll("#stepRowsContainer .step-row").forEach(r => {
-        r.style.borderTop = ""; r.style.borderBottom = "";
-    });
+    document.querySelectorAll("#stepRowsContainer .step-row").forEach(r => { r.style.borderTop = ""; r.style.borderBottom = ""; });
 };
 window.handleModalDragOver = function(e) {
     e.preventDefault();
     const target = e.target.closest(".step-row");
     if (!target || target === draggedModalItem) return;
-    document.querySelectorAll("#stepRowsContainer .step-row").forEach(r => {
-        r.style.borderTop = ""; r.style.borderBottom = "";
-    });
+    document.querySelectorAll("#stepRowsContainer .step-row").forEach(r => { r.style.borderTop = ""; r.style.borderBottom = ""; });
     const rect = target.getBoundingClientRect();
     const isAfter = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
     if (isAfter) target.style.borderBottom = "3px solid #f39c12";
@@ -1299,9 +1793,7 @@ window.handleModalDragOver = function(e) {
 window.handleModalDrop = function(e) {
     e.preventDefault();
     const target = e.target.closest(".step-row");
-    document.querySelectorAll("#stepRowsContainer .step-row").forEach(r => {
-        r.style.borderTop = ""; r.style.borderBottom = "";
-    });
+    document.querySelectorAll("#stepRowsContainer .step-row").forEach(r => { r.style.borderTop = ""; r.style.borderBottom = ""; });
     if (!target || target === draggedModalItem) return;
     const rect    = target.getBoundingClientRect();
     const isAfter = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
@@ -1315,7 +1807,7 @@ window.handleModalDrop = function(e) {
 function showModernToast(message, type = "info") {
     const colors = { success: "#28a745", error: "#dc3545", info: "#007bff", warning: "#f39c12" };
     const toast  = document.createElement("div");
-    toast.style.cssText = `
+    toast.style.cssText = `     
         position:fixed;top:20px;right:-320px;z-index:9999;
         background:${colors[type] || colors.info};color:white;
         padding:14px 20px;border-radius:6px;
