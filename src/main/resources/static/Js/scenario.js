@@ -1637,7 +1637,7 @@ function setupModalPaletteEvents() {
         const prevId = lastNode ? lastNode.id : null;
 
         createModalNode(nodeId, newStep, x, y);
-
+//a
         if (prevId) {
             modalConnections = modalConnections.filter(c => c.from !== prevId);
             modalConnections.push({ from: prevId, to: nodeId });
