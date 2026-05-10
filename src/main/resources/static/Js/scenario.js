@@ -287,7 +287,6 @@ if (canvasViewArea) {
         const name = e.dataTransfer.getData("actionName");
         if (!type || !name) return;
 
-        // Palet açıksa ve drop palet içindeyse yoksay
         if (canvasPalette &&
             canvasPalette.style.transform !== "translateX(-100%)" &&
             e.clientX < canvasViewArea.getBoundingClientRect().left + 280) return;

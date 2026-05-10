@@ -343,4 +343,29 @@ public class TestRunnerService {
 
         return driver;
     }
+
+    @Async("testExecutorPool")
+    @Transactional
+    public CompletableFuture<String> runScenerioWithTrigger(Long scenarioId, String triggeredBy) throws Exception {
+        // Mevcut motoru çağır, sonucu al
+        CompletableFuture<String> result = runScenerio(scenarioId);
+        String report = result.get();
+
+        // triggeredBy bilgisini son kaydedilen TestRun'a işle
+        try {
+            java.util.List<com.aft.compact.entity.TestRun> runs =
+                    testRunRepository.findAll();
+            if (!runs.isEmpty()) {
+                com.aft.compact.entity.TestRun lastRun = runs.get(runs.size() - 1);
+                if (lastRun.getScenario() != null &&
+                        lastRun.getScenario().getId().equals(scenarioId)) {
+                    lastRun.setTriggeredBy(triggeredBy);
+                    testRunRepository.save(lastRun);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        return CompletableFuture.completedFuture(report);
+    }
 }

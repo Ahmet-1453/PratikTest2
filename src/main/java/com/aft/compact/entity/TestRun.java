@@ -28,4 +28,6 @@ public class TestRun {
 
     @Column(columnDefinition = "TEXT")
     private String screenshotBase64;
+
+    private String triggeredBy = "MANUEL";
 }

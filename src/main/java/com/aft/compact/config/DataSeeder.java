@@ -16,35 +16,26 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        String testEmail = "oguzhasan2004@gmail.com";
-        String testPassword = "123456";
 
-        if (userRepository.findByEmail(testEmail).isEmpty()) {
-            User testUser = User.builder()
-                    .username("oguz_hasan")
-                    .email(testEmail)
-                    .password(passwordEncoder.encode(testPassword))
+        if (userRepository.findByEmail("hasan.oguz@akgun.com.tr").isEmpty()) {
+            User admin = User.builder()
+                    .username("hasan_oguz")
+                    .email("hasan.oguz@akgun.com.tr")
+                    .password(passwordEncoder.encode("144453"))
                     .role("ADMIN")
                     .build();
-            userRepository.save(testUser);
-            System.out.println("✅ Test kullanıcısı başarıyla oluşturuldu: " + testEmail);
+            userRepository.save(admin);
+            System.out.println("✅ ADMIN oluşturuldu: hasan.oguz@akgun.com.tr");
         } else {
-            System.out.println("✓ Test kullanıcısı zaten mevcut: " + testEmail);
-        }
-
-        createUserIfNotExists("demo@example.com", "demo_user", "demo123", "USER");
-    }
-
-    private void createUserIfNotExists(String email, String username, String password, String role) {
-        if (userRepository.findByEmail(email).isEmpty()) {
-            User user = User.builder()
-                    .username(username)
-                    .email(email)
-                    .password(passwordEncoder.encode(password))
-                    .role(role)
-                    .build();
-            userRepository.save(user);
-            System.out.println("✅ Demo kullanıcısı oluşturuldu: " + email);
+            userRepository.findByEmail("hasan.oguz@akgun.com.tr").ifPresent(u -> {
+                if (!"ADMIN".equals(u.getRole())) {
+                    u.setRole("ADMIN");
+                    userRepository.save(u);
+                    System.out.println("🔧 ADMIN rolü düzeltildi");
+                } else {
+                    System.out.println("✓ ADMIN mevcut: hasan.oguz@akgun.com.tr");
+                }
+            });
         }
     }
 }

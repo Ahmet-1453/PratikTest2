@@ -43,17 +43,21 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
-                        // Statik dosyaları (HTML, CSS, JS) ve Login/Register işlemlerini herkese açıyoruz
                         .requestMatchers("/Html/**", "/Css/**", "/Js/**", "/favicon.ico").permitAll()
                         .requestMatchers("/api/auth/**", "/api/v1/auth/**", "/", "/login", "/register").permitAll()
-                        // Diğer tüm istekler Token (kimlik) gerektirir
+                        .requestMatchers("/api/v1/auth/**", "/api/auth/**").permitAll()
+                        .requestMatchers("/ws-chat/**", "/webjars/**").permitAll()
+                        .requestMatchers("/api/self-test/**", "/api/schedules/**").permitAll()
+                        .requestMatchers("/api/chat/**").authenticated()
                         .requestMatchers("/api/scenarios/**").authenticated()
                         .anyRequest().authenticated()
+
                 )
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());

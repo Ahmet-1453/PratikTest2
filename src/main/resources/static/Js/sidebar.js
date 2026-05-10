@@ -51,20 +51,28 @@ const sidebarHTML = `
                 <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></div>
                 <span class="link-text">Senaryo Tasarımı</span>
             </a></li>
+            <li><a href="/Html/scheduled.html" id="nav-scheduled">
+                <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline><path d="M12 2v2M12 20v2M2 12h2M20 12h2"></path></svg></div>
+                <span class="link-text">Zamanlanmış Testler</span>
+            </a></li>
             <li><a href="/Html/history.html" id="nav-history">
                 <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
                 <span class="link-text">Koşum Geçmişi</span>
             </a></li>
+            <li><a href="/Html/permissions.html" id="nav-permissions">
+                <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
+                <span class="link-text">Yetki Yönetimi</span>
+            </a></li>
         </ul>
     </div>
 `;
+
 const container = document.getElementById("sidebar-container");
 if (container) {
     container.innerHTML = sidebarHTML;
     container.replaceWith(container.firstElementChild);
 }
 
-// API ÇAĞRISI YERİNE DİREKT TOKEN ÇÖZÜCÜ (404 Hatası Önlendi)
 function applyMenuRestrictions() {
     try {
         const token = localStorage.getItem("jwtToken");
@@ -76,9 +84,23 @@ function applyMenuRestrictions() {
         }).join('')));
 
         const role = (payload.role || "").toUpperCase();
-        if (role.includes('VIEWER')) {
+
+        if (role === "VIEWER") {
+            // Sadece Dashboard ve Koşum Geçmişi görünsün
             hideOurMenuLink('nav-scenario');
+            hideOurMenuLink('nav-scheduled');
+            hideOurMenuLink('nav-permissions');
+            hideOurMenuLink('nav-settings');
+        } else if (role === "USER") {
+            // Zamanlanmış ve Yetki Yönetimi gizlenir
+            hideOurMenuLink('nav-scheduled');
+            hideOurMenuLink('nav-permissions');
+        } else if (role === "TESTER") {
+            // Sadece Yetki Yönetimi gizlenir
+            hideOurMenuLink('nav-permissions');
         }
+        // ADMIN → hiçbir şey gizlenmez, her şey görünür
+
     } catch (error) {
         console.error("Yetki kontrolü sırasında hata:", error);
     }
@@ -94,9 +116,12 @@ function hideOurMenuLink(linkId) {
 
 document.addEventListener("DOMContentLoaded", () => {
     const currentPath = window.location.pathname.toLowerCase();
-    if (currentPath.includes("dashboard")) document.getElementById("nav-dashboard")?.classList.add("active");
-    else if (currentPath.includes("scenario")) document.getElementById("nav-scenario")?.classList.add("active");
-    else if (currentPath.includes("history")) document.getElementById("nav-history")?.classList.add("active");
+    if (currentPath.includes("dashboard"))   document.getElementById("nav-dashboard")?.classList.add("active");
+    else if (currentPath.includes("scenario"))    document.getElementById("nav-scenario")?.classList.add("active");
+    else if (currentPath.includes("scheduled"))   document.getElementById("nav-scheduled")?.classList.add("active");
+    else if (currentPath.includes("history"))     document.getElementById("nav-history")?.classList.add("active");
+    else if (currentPath.includes("permissions")) document.getElementById("nav-permissions")?.classList.add("active");
+    else if (currentPath.includes("settings"))    document.getElementById("nav-settings")?.classList.add("active");
 
     const sidebarState = localStorage.getItem("sidebarState");
     const sidebar = document.getElementById("actual-sidebar");

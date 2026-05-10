@@ -3,6 +3,7 @@ package com.aft.compact.controller;
 import com.aft.compact.entity.Scenario;
 import com.aft.compact.entity.TestStep;
 import com.aft.compact.repository.ScenarioRepository;
+import com.aft.compact.repository.TestRunRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +23,9 @@ public class ScenarioController {
 
     @PersistenceContext
     private EntityManager entityManager;
+
+    @Autowired
+    private TestRunRepository testRunRepository;
 
     @Autowired
     private ScenarioRepository scenarioRepository;
@@ -83,28 +87,28 @@ public class ScenarioController {
         }
     }
 
+    // ✅ DÜZELTME: successfulRuns ve failedRuns artık DB'den gerçek değeri okuyor
     @GetMapping("/dashboard-stats")
     public ResponseEntity<?> getDashboardStats() {
         long totalScenarios = scenarioRepository.count();
-        long successfulRuns = 0;
-        long failedRuns = 0;
-
+        long successfulRuns = testRunRepository.countByIsSuccess(true);
+        long failedRuns = testRunRepository.countByIsSuccess(false);
         List<Scenario> recentScenarios = scenarioRepository.findTop5ByOrderByIdDesc();
 
         Map<String, Object> response = new java.util.HashMap<>();
         response.put("totalScenarios", totalScenarios);
-        response.put("successfulRuns" , successfulRuns);
+        response.put("successfulRuns", successfulRuns);
         response.put("failedRuns", failedRuns);
 
-        List<Map<String, Object>> recenList = new java.util.ArrayList<>();
+        List<Map<String, Object>> recentList = new java.util.ArrayList<>();
         for (Scenario s : recentScenarios) {
             Map<String, Object> map = new java.util.HashMap<>();
             map.put("id", s.getId());
             map.put("scenarioName", s.getScenarioName());
             map.put("stepCount", s.getSteps().size());
-            recenList.add(map);
+            recentList.add(map);
         }
-        response.put("recentScenarios", recenList);
+        response.put("recentScenarios", recentList);
 
         return ResponseEntity.ok(response);
     }
@@ -112,7 +116,7 @@ public class ScenarioController {
     @GetMapping("/{id}")
     public ResponseEntity<?> getScenarioById(@PathVariable Long id) {
         Optional<Scenario> scenario = scenarioRepository.findById(id);
-        if(scenario.isPresent()) {
+        if (scenario.isPresent()) {
             return ResponseEntity.ok(scenario.get());
         } else {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Senaryo bulunamadı!");
@@ -130,10 +134,10 @@ public class ScenarioController {
             Scenario scenario = scenarioOpt.get();
             scenario.getSteps().clear();
             scenario.getSteps().addAll(updatedSteps);
-
             scenarioRepository.save(scenario);
+
             return ResponseEntity.ok("Adımlar başarıyla kaydedildi!");
-        }catch (Exception e) {
+        } catch (Exception e) {
             return ResponseEntity.internalServerError().body("Error: " + e.getMessage());
         }
     }
