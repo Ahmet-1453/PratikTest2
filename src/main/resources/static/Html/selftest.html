@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFT Compact | Self-Test</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/Css/dashboard.css">
+    <style>
+        .st-card {
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            padding: 28px;
+            margin-bottom: 24px;
+            border: 1px solid #eef0f3;
+        }
+        .st-card h3 {
+            margin: 0 0 20px 0;
+            color: #1a1e24;
+            font-size: 15px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .run-btn {
+            background: #1a1e24;
+            color: #f39c12;
+            border: none;
+            padding: 14px 36px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .run-btn:hover { background: #2a3038; transform: translateY(-1px); }
+        .run-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+
+        .result-box {
+            border-radius: 8px;
+            padding: 20px 24px;
+            font-family: 'Inter', sans-serif;
+            margin-top: 20px;
+            display: none;
+        }
+        .result-box.success {
+            background: #d4edda;
+            border: 1px solid #28a745;
+        }
+        .result-box.failed {
+            background: #f8d7da;
+            border: 1px solid #dc3545;
+        }
+        .result-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 12px;
+        }
+        .result-detail {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.7;
+        }
+
+        /* Adım göstergesi */
+        .steps-wrap {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .step-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border: 1px solid #eef0f3;
+            font-size: 13px;
+            color: #555;
+            transition: 0.3s;
+        }
+        .step-item.running { background: #fff8e1; border-color: #f39c12; color: #333; }
+        .step-item.done    { background: #d4edda; border-color: #28a745; color: #155724; }
+        .step-item.error   { background: #f8d7da; border-color: #dc3545; color: #721c24; }
+        .step-icon { font-size: 18px; width: 24px; text-align: center; flex-shrink: 0; }
+
+        /* Geçmiş tablo */
+        .hist-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .hist-table thead tr { background: #1a1e24; }
+        .hist-table th { padding: 10px 14px; color: #adb5bd; font-weight: 600; text-align: left; }
+        .hist-table tbody tr { border-bottom: 1px solid #f0f2f5; transition: 0.1s; }
+        .hist-table tbody tr:hover { background: #fafbfc; }
+        .hist-table td { padding: 11px 14px; color: #333; }
+        .badge-ok  { background: #28a745; color: #fff; padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+        .badge-err { background: #dc3545; color: #fff; padding: 3px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+
+        /* Spinner */
+        .spinner {
+            width: 20px; height: 20px;
+            border: 3px solid #f39c12;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            display: inline-block;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+<div id="sidebar-container"></div>
+<div id="navbar-container"></div>
+
+<div class="main-content" id="main-content">
+    <div class="content-area">
+
+        <!-- AÇIKLAMA -->
+        <div class="st-card">
+            <h3>🔬 Self-Test Nedir?</h3>
+            <p style="color:#555; font-size:14px; line-height:1.7; margin:0;">
+                Self-Test, AFT Compact platformunun <strong>kendi arayüzünü otomatik olarak test etmesidir.</strong>
+                Arka planda Headless Chrome başlatılır, Login sayfasına gidilir, sistem kullanıcısıyla
+                giriş yapılır ve Dashboard'un başarıyla yüklendiği doğrulanır. Sonuç bu sayfada
+                ve uygulama loglarında raporlanır.
+            </p>
+        </div>
+
+        <!-- TEST ÇALIŞTIR -->
+        <div class="st-card">
+            <h3>▶ Testi Çalıştır</h3>
+
+            <button class="run-btn" id="runBtn" onclick="runSelfTest()">
+                <span id="btnIcon">🚀</span>
+                <span id="btnText">Self-Test Başlat</span>
+            </button>
+
+            <!-- Adım göstergesi -->
+            <div class="steps-wrap" id="stepsWrap" style="display:none;">
+                <div class="step-item" id="step1">
+                    <span class="step-icon">⏳</span>
+                    <span>Headless Chrome başlatılıyor...</span>
+                </div>
+                <div class="step-item" id="step2">
+                    <span class="step-icon">⏳</span>
+                    <span>Login sayfasına gidiliyor...</span>
+                </div>
+                <div class="step-item" id="step3">
+                    <span class="step-icon">⏳</span>
+                    <span>Kullanıcı bilgileri giriliyor...</span>
+                </div>
+                <div class="step-item" id="step4">
+                    <span class="step-icon">⏳</span>
+                    <span>Dashboard yüklemesi doğrulanıyor...</span>
+                </div>
+            </div>
+
+            <!-- Sonuç kutusu -->
+            <div class="result-box" id="resultBox">
+                <div class="result-title" id="resultTitle"></div>
+                <div class="result-detail" id="resultDetail"></div>
+            </div>
+        </div>
+
+        <!-- GEÇMİŞ -->
+        <div class="st-card">
+            <h3>
+                📋 Geçmiş Koşumlar
+                <button onclick="loadHistory()"
+                        style="margin-left:auto;background:#f8f9fa;border:1px solid #ddd;
+                               border-radius:6px;padding:5px 12px;cursor:pointer;font-size:12px;">
+                    🔄 Yenile
+                </button>
+            </h3>
+            <table class="hist-table">
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Tarih</th>
+                    <th>Durum</th>
+                    <th>Süre (ms)</th>
+                    <th>Mesaj</th>
+                </tr>
+                </thead>
+                <tbody id="histTableBody">
+                <tr><td colspan="5" style="text-align:center;color:#999;padding:20px;">
+                    Henüz koşum yok.
+                </td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<script src="/Js/navbar.js"></script>
+<script src="/Js/sidebar.js"></script>
+<script src="/Js/app.js"></script>
+<script src="/Js/chat.js"></script>
+<script src="/Js/selftest.js"></script>
+</body>
+</html>

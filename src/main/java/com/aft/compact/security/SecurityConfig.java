@@ -56,6 +56,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/self-test/**", "/api/schedules/**").permitAll()
                         .requestMatchers("/api/chat/**").authenticated()
                         .requestMatchers("/api/scenarios/**").authenticated()
+                        .requestMatchers("/api/notifications/**", "/api/audit/**", "/api/tags/**").authenticated()
                         .anyRequest().authenticated()
 
                 )

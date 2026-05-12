@@ -19,48 +19,43 @@ import java.util.*;
 @RequestMapping("/api/chat")
 public class ChatController {
 
-    @Autowired
-    private SimpMessagingTemplate messagingTemplate;
+    @Autowired private SimpMessagingTemplate  messagingTemplate;
+    @Autowired private ChatMessageRepository  chatMessageRepository;
+    @Autowired private UserRepository         userRepository;
 
-    @Autowired
-    private ChatMessageRepository chatMessageRepository;
-
-    @Autowired
-    private UserRepository userRepository;
-
-    // Mesaj gönder (WebSocket)
     @MessageMapping("/chat.send")
     public void sendMessage(@Payload Map<String, String> payload) {
-        String sender   = payload.getOrDefault("sender", "Anonim");
-        String receiver = payload.getOrDefault("receiver", "ALL");
-        String content  = payload.getOrDefault("content", "");
+        String senderEmail = payload.getOrDefault("sender", "");
+        String receiver    = payload.getOrDefault("receiver", "ALL");
+        String content     = payload.getOrDefault("content", "");
 
-        // DB'ye kaydet
+        Optional<User> senderUser = userRepository.findByEmail(senderEmail);
+        if (senderUser.isEmpty()) return;
+
         ChatMessage msg = new ChatMessage();
-        msg.setSender(sender);
+        msg.setSender(senderUser.get());
         msg.setReceiver(receiver);
+        if (!"ALL".equals(receiver)) {
+            userRepository.findByEmail(receiver).ifPresent(msg::setReceiverUser);
+        }
         msg.setContent(content);
         chatMessageRepository.save(msg);
 
-        // Cevap paketi
         Map<String, String> response = new HashMap<>();
-        response.put("sender", sender);
+        response.put("sender",   senderEmail);
         response.put("receiver", receiver);
-        response.put("content", content);
-        response.put("time", msg.getSentAt()
+        response.put("content",  content);
+        response.put("time",     msg.getSentAt()
                 .format(DateTimeFormatter.ofPattern("HH:mm")));
 
         if ("ALL".equals(receiver)) {
-            // Genel kanal → herkese yayınla
             messagingTemplate.convertAndSend("/topic/chat.ALL", response);
         } else {
-            // Özel mesaj → sadece alıcıya ve gönderene
-            messagingTemplate.convertAndSendToUser(receiver, "/queue/messages", response);
-            messagingTemplate.convertAndSendToUser(sender,   "/queue/messages", response);
+            messagingTemplate.convertAndSendToUser(receiver,    "/queue/messages", response);
+            messagingTemplate.convertAndSendToUser(senderEmail, "/queue/messages", response);
         }
     }
 
-    // Kullanıcı listesini getir (REST)
     @GetMapping("/users")
     @ResponseBody
     public ResponseEntity<?> getUsers() {
@@ -68,15 +63,14 @@ public class ChatController {
         List<Map<String, Object>> result = new ArrayList<>();
         for (User u : users) {
             Map<String, Object> item = new HashMap<>();
-            item.put("email", u.getEmail());
+            item.put("email",    u.getEmail());
             item.put("username", u.getUsername());
-            item.put("role", u.getRole());
+            item.put("role",     u.getRole());
             result.add(item);
         }
         return ResponseEntity.ok(result);
     }
 
-    // İki kullanıcı arası geçmiş (REST)
     @GetMapping("/history")
     @ResponseBody
     public ResponseEntity<?> getHistory(
@@ -86,7 +80,6 @@ public class ChatController {
         return ResponseEntity.ok(formatMessages(msgs));
     }
 
-    // Genel kanal geçmişi (REST)
     @GetMapping("/history/general")
     @ResponseBody
     public ResponseEntity<?> getGeneralHistory() {
@@ -99,8 +92,8 @@ public class ChatController {
         List<Map<String, String>> result = new ArrayList<>();
         for (ChatMessage m : msgs) {
             Map<String, String> item = new HashMap<>();
-            item.put("sender",   m.getSender());
-            item.put("receiver", m.getReceiver());
+            item.put("sender",   m.getSenderEmail() != null ? m.getSenderEmail() : "");
+            item.put("receiver", m.getReceiverEmail() != null ? m.getReceiverEmail() : "");
             item.put("content",  m.getContent());
             item.put("time",     m.getSentAt()
                     .format(DateTimeFormatter.ofPattern("HH:mm dd.MM")));

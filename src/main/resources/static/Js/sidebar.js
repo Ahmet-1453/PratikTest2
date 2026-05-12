@@ -59,9 +59,17 @@ const sidebarHTML = `
                 <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></div>
                 <span class="link-text">Koşum Geçmişi</span>
             </a></li>
+            <li><a href="/Html/selftest.html" id="nav-selftest">
+                <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+                <span class="link-text">Self-Test</span>
+            </a></li>
             <li><a href="/Html/permissions.html" id="nav-permissions">
                 <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg></div>
                 <span class="link-text">Yetki Yönetimi</span>
+            </a></li>
+            <li><a href="/Html/settings.html" id="nav-settings">
+                <div class="menu-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></div>
+                <span class="link-text">Ayarlar</span>
             </a></li>
         </ul>
     </div>
@@ -85,21 +93,11 @@ function applyMenuRestrictions() {
 
         const role = (payload.role || "").toUpperCase();
 
-        if (role === "VIEWER") {
-            // Sadece Dashboard ve Koşum Geçmişi görünsün
-            hideOurMenuLink('nav-scenario');
+        if (role === "USER") {
             hideOurMenuLink('nav-scheduled');
-            hideOurMenuLink('nav-permissions');
-            hideOurMenuLink('nav-settings');
-        } else if (role === "USER") {
-            // Zamanlanmış ve Yetki Yönetimi gizlenir
-            hideOurMenuLink('nav-scheduled');
-            hideOurMenuLink('nav-permissions');
-        } else if (role === "TESTER") {
-            // Sadece Yetki Yönetimi gizlenir
             hideOurMenuLink('nav-permissions');
         }
-        // ADMIN → hiçbir şey gizlenmez, her şey görünür
+        // ADMIN → hiçbir şey gizlenmez
 
     } catch (error) {
         console.error("Yetki kontrolü sırasında hata:", error);
@@ -116,10 +114,11 @@ function hideOurMenuLink(linkId) {
 
 document.addEventListener("DOMContentLoaded", () => {
     const currentPath = window.location.pathname.toLowerCase();
-    if (currentPath.includes("dashboard"))   document.getElementById("nav-dashboard")?.classList.add("active");
+    if (currentPath.includes("dashboard"))        document.getElementById("nav-dashboard")?.classList.add("active");
     else if (currentPath.includes("scenario"))    document.getElementById("nav-scenario")?.classList.add("active");
     else if (currentPath.includes("scheduled"))   document.getElementById("nav-scheduled")?.classList.add("active");
     else if (currentPath.includes("history"))     document.getElementById("nav-history")?.classList.add("active");
+    else if (currentPath.includes("selftest"))    document.getElementById("nav-selftest")?.classList.add("active");
     else if (currentPath.includes("permissions")) document.getElementById("nav-permissions")?.classList.add("active");
     else if (currentPath.includes("settings"))    document.getElementById("nav-settings")?.classList.add("active");
 

@@ -13,8 +13,8 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     // İki kullanıcı arasındaki mesajları getir (son 50)
     @Query("SELECT m FROM ChatMessage m WHERE " +
-            "(m.sender = :user1 AND m.receiver = :user2) OR " +
-            "(m.sender = :user2 AND m.receiver = :user1) " +
+            "(m.sender.email = :user1 AND (m.receiver = :user2 OR m.receiverUser.email = :user2)) OR " +
+            "(m.sender.email = :user2 AND (m.receiver = :user1 OR m.receiverUser.email = :user1)) " +
             "ORDER BY m.sentAt ASC")
     List<ChatMessage> findConversation(@Param("user1") String user1,
                                        @Param("user2") String user2);

@@ -13,13 +13,31 @@ public class ChatMessage {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private String sender;
+    @ManyToOne
+    @JoinColumn(name = "sender_id")
+    private User sender;
+
+    @ManyToOne
+    @JoinColumn(name = "receiver_id")
+    private User receiverUser;
+
     private String receiver;
 
     @Column(columnDefinition = "TEXT")
     private String content;
 
     private LocalDateTime sentAt;
+
+    public String getSenderEmail() {
+        return sender != null ? sender.getEmail() : null;
+    }
+
+    public String getReceiverEmail() {
+        if (receiverUser != null) {
+            return receiverUser.getEmail();
+        }
+        return receiver;
+    }
 
     @PrePersist
     public void prePersist() {
