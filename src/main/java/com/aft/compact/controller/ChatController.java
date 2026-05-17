@@ -12,6 +12,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
+import java.security.Principal;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -19,15 +20,23 @@ import java.util.*;
 @RequestMapping("/api/chat")
 public class ChatController {
 
-    @Autowired private SimpMessagingTemplate  messagingTemplate;
-    @Autowired private ChatMessageRepository  chatMessageRepository;
-    @Autowired private UserRepository         userRepository;
+    @Autowired private SimpMessagingTemplate messagingTemplate;
+    @Autowired private ChatMessageRepository chatMessageRepository;
+    @Autowired private UserRepository userRepository;
 
+    // DEĞİŞİKLİK: Principal principal parametresi eklendi.
+    // Bu sayede mesajı atan kişinin kimliği payload'dan değil, güvenli Spring oturumundan alınır.
     @MessageMapping("/chat.send")
-    public void sendMessage(@Payload Map<String, String> payload) {
-        String senderEmail = payload.getOrDefault("sender", "");
-        String receiver    = payload.getOrDefault("receiver", "ALL");
-        String content     = payload.getOrDefault("content", "");
+    public void sendMessage(@Payload Map<String, String> payload, Principal principal) {
+
+        // GÜVENLİK DÜZELTMESİ: İstemciden gelen sahte bir "sender" yerine, doğrulanmış kullanıcının adını al.
+        // Eğer STOMP Principal henüz ayarlanmamışsa (null ise), geriye dönük uyumluluk için payload'a düş.
+        String senderEmail = (principal != null && principal.getName() != null)
+                ? principal.getName()
+                : payload.getOrDefault("sender", "");
+
+        String receiver = payload.getOrDefault("receiver", "ALL");
+        String content  = payload.getOrDefault("content", "");
 
         Optional<User> senderUser = userRepository.findByEmail(senderEmail);
         if (senderUser.isEmpty()) return;
@@ -42,16 +51,15 @@ public class ChatController {
         chatMessageRepository.save(msg);
 
         Map<String, String> response = new HashMap<>();
-        response.put("sender",   senderEmail);
+        response.put("sender", senderEmail);
         response.put("receiver", receiver);
-        response.put("content",  content);
-        response.put("time",     msg.getSentAt()
-                .format(DateTimeFormatter.ofPattern("HH:mm")));
+        response.put("content", content);
+        response.put("time", msg.getSentAt().format(DateTimeFormatter.ofPattern("HH:mm dd.MM")));
 
         if ("ALL".equals(receiver)) {
             messagingTemplate.convertAndSend("/topic/chat.ALL", response);
         } else {
-            messagingTemplate.convertAndSendToUser(receiver,    "/queue/messages", response);
+            messagingTemplate.convertAndSendToUser(receiver, "/queue/messages", response);
             messagingTemplate.convertAndSendToUser(senderEmail, "/queue/messages", response);
         }
     }

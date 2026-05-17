@@ -54,21 +54,26 @@
         #aftRightHeader .chat-sub{font-size:11px;color:#888;margin-top:1px;}
         #aftCloseBtn{background:none;border:none;cursor:pointer;color:#aaa;font-size:16px;padding:4px;}
         #aftCloseBtn:hover{color:#333;}
-        #aftMessages{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px;background:#f4f6f8;}
+        
+        /* WHATSAPP BUBBLE CSS GÜNCELLEMELERİ */
+        #aftMessages{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px;background:#efeae2;}
         #aftMessages::-webkit-scrollbar{width:4px;}
-        #aftMessages::-webkit-scrollbar-thumb{background:#ccc;border-radius:4px;}
+        #aftMessages::-webkit-scrollbar-thumb{background:#bdc3c7;border-radius:4px;}
         .aft-row{display:flex;align-items:flex-end;gap:7px;}
         .aft-row.mine{flex-direction:row-reverse;}
         .aft-av{width:26px;height:26px;border-radius:50%;background:#dde1e7;color:#555;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;}
         .aft-av.mine{background:#f39c12;color:#1a1e24;}
-        .aft-bwrap{display:flex;flex-direction:column;max-width:210px;}
+        .aft-bwrap{display:flex;flex-direction:column;max-width:230px;}
         .aft-row.mine .aft-bwrap{align-items:flex-end;}
         .aft-sname{font-size:10px;color:#888;margin-bottom:2px;padding:0 3px;}
-        .aft-bbl{padding:8px 12px;border-radius:16px;font-size:13px;line-height:1.4;word-break:break-word;box-shadow:0 1px 3px rgba(0,0,0,0.08);}
-        .aft-bbl.mine{background:#1a1e24;color:#f39c12;border-bottom-right-radius:3px;}
-        .aft-bbl.theirs{background:#fff;color:#2c3e50;border:1px solid #e8ebef;border-bottom-left-radius:3px;}
-        .aft-time{font-size:10px;color:#bbb;margin-top:2px;padding:0 3px;}
+        .aft-bbl{padding:8px 10px 18px 12px;border-radius:12px;font-size:13px;line-height:1.4;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,0.15);position:relative;min-width:60px;}
+        .aft-bbl.mine{background:#1a1e24;color:#f39c12;border-bottom-right-radius:0px;}
+        .aft-bbl.theirs{background:#fff;color:#2c3e50;border:1px solid #e8ebef;border-bottom-left-radius:0px;}
+        .aft-msg-text{display:block;white-space:pre-wrap;padding-right:44px;}
+        .aft-time{font-size:10px;color:rgba(0,0,0,0.45);position:absolute;right:8px;bottom:4px;white-space:nowrap;}
+        .aft-bbl.mine .aft-time{color:rgba(243,156,18,0.65);}
         .aft-system{text-align:center;font-size:11px;color:#aaa;padding:4px 0;}
+        
         #aftInputArea{padding:10px 12px;border-top:1px solid #e8ebef;display:flex;align-items:center;gap:8px;background:#fff;}
         #aftInput{flex:1;padding:8px 14px;border:1px solid #dde1e7;border-radius:20px;font-size:13px;outline:none;font-family:inherit;background:#f8f9fb;transition:0.15s;}
         #aftInput:focus{border-color:#f39c12;background:#fff;}
@@ -121,7 +126,8 @@
         `;
         document.body.appendChild(widget);
 
-        let stompClient=null, activeChat=null, unread=0, allUsers=[];
+        let stompClient=null, activeChat=null, unread=0, allUsers=[], historyRequestCount=0;
+        const pendingLocalSends = new Set();
 
         document.getElementById("aftBubble").addEventListener("click", function(){
             const win=document.getElementById("aftWin");
@@ -181,6 +187,9 @@
         }
 
         async function loadHistory(targetId){
+            historyRequestCount++;
+            const currentReqId = historyRequestCount;
+
             const msgs=document.getElementById("aftMessages");
             msgs.innerHTML=`<div class="aft-system">⏳ Geçmiş yükleniyor...</div>`;
             try{
@@ -190,12 +199,20 @@
                     :`/api/chat/history?user1=${encodeURIComponent(myEmail)}&user2=${encodeURIComponent(targetId)}`;
                 const res=await fetch(url,{headers:{"Authorization":`Bearer ${token}`}});
                 const history=await res.json();
+
+                if (currentReqId !== historyRequestCount) return;
+
                 msgs.innerHTML="";
                 if(history.length===0){msgs.innerHTML=`<div class="aft-system">Henüz mesaj yok. İlk mesajı siz gönderin! 👋</div>`;return;}
                 history.forEach(m=>appendMsg(m.sender,m.content,m.time,m.sender===myEmail));
-            }catch(e){msgs.innerHTML=`<div class="aft-system" style="color:#e74c3c;">Geçmiş yüklenemedi.</div>`;}
+            }catch(e){
+                if (currentReqId === historyRequestCount) {
+                    msgs.innerHTML=`<div class="aft-system" style="color:#e74c3c;">Geçmiş yüklenemedi.</div>`;
+                }
+            }
         }
 
+        // WhatsApp yapısına uygun appendMsg
         function appendMsg(sender,content,time,isMine){
             const msgs=document.getElementById("aftMessages");
             const initial=sender.charAt(0).toUpperCase();
@@ -205,19 +222,47 @@
                 <div class="aft-av ${isMine?'mine':''}">${initial}</div>
                 <div class="aft-bwrap">
                     ${!isMine?`<div class="aft-sname">${sender.split("@")[0]}</div>`:''}
-                    <div class="aft-bbl ${isMine?'mine':'theirs'}">${esc(content)}</div>
-                    <div class="aft-time">${time}</div>
+                    <div class="aft-bbl ${isMine?'mine':'theirs'}">
+                        <span class="aft-msg-text">${esc(content)}</span>
+                        <span class="aft-time">${time}</span>
+                    </div>
                 </div>`;
             msgs.appendChild(row);
             msgs.scrollTop=msgs.scrollHeight;
+        }
+
+        function getLocalTimeStamp(){
+            const now=new Date();
+            const hh=String(now.getHours()).padStart(2,"0");
+            const mm=String(now.getMinutes()).padStart(2,"0");
+            const dd=String(now.getDate()).padStart(2,"0");
+            const mo=String(now.getMonth()+1).padStart(2,"0");
+            return `${hh}:${mm} ${dd}.${mo}`;
+        }
+
+        function makeDedupKey(sender,receiver,content,time){
+            return `${sender}|${receiver}|${content}|${time}`;
         }
 
         window._aftSend=function(){
             const input=document.getElementById("aftInput");
             const content=input.value.trim();
             if(!content||!activeChat||!stompClient?.connected)return;
-            stompClient.send("/app/chat.send",{},JSON.stringify({sender:myEmail,receiver:activeChat,content:content}));
-            input.value="";
+
+            const localTime=getLocalTimeStamp();
+            const dedupKey=makeDedupKey(myEmail,activeChat,content,localTime);
+            pendingLocalSends.add(dedupKey);
+
+            appendMsg(myEmail,content,localTime,true);
+
+            try {
+                stompClient.send("/app/chat.send",{},JSON.stringify({sender:myEmail,receiver:activeChat,content:content}));
+                input.value="";
+                input.focus();
+            } catch (e) {
+                console.error("STOMP gönderim hatası", e);
+            }
+            setTimeout(()=>pendingLocalSends.delete(dedupKey),5000);
         };
 
         function resetBadge(){
@@ -247,13 +292,27 @@
                 setStatus(true);
                 stompClient.subscribe("/topic/chat.ALL",function(msg){
                     const d=JSON.parse(msg.body);
+                    const dupKey=makeDedupKey(d.sender,"ALL",d.content,d.time);
+                    if(d.sender===myEmail && pendingLocalSends.has(dupKey)){
+                        pendingLocalSends.delete(dupKey);
+                        return;
+                    }
                     if(activeChat==="ALL")appendMsg(d.sender,d.content,d.time,d.sender===myEmail);
                     else if(d.sender!==myEmail)incBadge();
                 });
                 stompClient.subscribe("/user/queue/messages",function(msg){
                     const d=JSON.parse(msg.body);
-                    if(activeChat===d.sender||activeChat===d.receiver)appendMsg(d.sender,d.content,d.time,d.sender===myEmail);
-                    else if(d.sender!==myEmail)incBadge();
+                    const dupKey=makeDedupKey(d.sender,d.receiver,d.content,d.time);
+                    if(d.sender===myEmail && pendingLocalSends.has(dupKey)){
+                        pendingLocalSends.delete(dupKey);
+                        return;
+                    }
+                    const isRelevant = (d.sender === myEmail && activeChat === d.receiver) || (d.sender !== myEmail && activeChat === d.sender);
+                    if (isRelevant) {
+                        appendMsg(d.sender, d.content, d.time, d.sender === myEmail);
+                    } else if (d.sender !== myEmail) {
+                        incBadge();
+                    }
                 });
             },function(){
                 setStatus(false);

@@ -80,9 +80,6 @@ const navbarHTML = `
                 <span style="background: #fdf0d5; color: #f39c12; border: 1px solid #f39c12; padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: bold;">${userRole}</span>
             </div>
             <div style="width: 1px; height: 30px; background-color: #ddd;"></div>
-            <button id="settingsBtn" style="background: transparent; border: none; outline: none; font-size: 15px; font-weight: 600; color: #555; display: flex; align-items: center; gap: 5px; cursor: pointer; padding: 0; transition: 0.2s;">
-                ⚙️ Ayarlar
-            </button>
             <button id="logoutBtn" style="background-color: #dc3545; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer;">
                 🚪 Çıkış Yap
             </button>
@@ -96,10 +93,6 @@ if (navbarContainer) {
 }
 
 document.addEventListener("click", (e) => {
-    if (e.target && (e.target.id === "settingsBtn" || e.target.closest("#settingsBtn"))) {
-        e.preventDefault();
-        window.location.assign("/Html/settings.html");
-    }
     if (e.target && (e.target.id === "logoutBtn" || e.target.closest("#logoutBtn"))) {
         e.preventDefault();
         localStorage.removeItem("jwtToken");
